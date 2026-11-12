@@ -25,7 +25,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
     if not analysis.unresolved_sites:
         return []
     guard, partial = guard_verdict(ctx)
-    if guard:
+    if guard or ctx.full_guards:
         return []
     if not analysis.reads or not analysis.decisions:
         return []
@@ -54,7 +54,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
     )
     if read is None:
         return []
-    if ctx.is_claimed(read.line, unresolved[0].line):
+    if ctx.is_claimed(read, unresolved[0]):
         return []
 
     site = unresolved[0]
@@ -76,7 +76,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
         if decision.is_existence
         else "lost_update"
     )
-    ctx.claim(read.line, write.line)
+    ctx.claim(read, write)
     return [
         ctx.make_finding(
             pattern=pattern,

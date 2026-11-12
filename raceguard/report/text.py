@@ -118,6 +118,9 @@ def _render_finding(finding: Finding, c: Palette) -> list[str]:
     if finding.guard_partial:
         lines.append(c(f"  partial    {finding.guard_partial}", YELLOW))
     lines.append(f"  why        {_wrap(finding.explanation, 13)}")
+    # The id is what every follow-up command takes; without it on screen the
+    # only way to act on a finding was to re-run with --format json.
+    lines.append(c(f"  fix        raceguard fix --finding {finding.id}", DIM))
     lines.append("")
     return lines
 

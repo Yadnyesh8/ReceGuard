@@ -40,6 +40,7 @@ from .errors import (
     EXIT_INFRA,
     EXIT_INTERRUPTED,
     EXIT_OK,
+    ConfigError,
     RaceGuardError,
     UsageError,
 )
@@ -195,7 +196,13 @@ def scan(
         raise UsageError(f"no such file or directory: {', '.join(missing)}")
 
     path = paths[0]
-    root = Path(path if Path(path).is_dir() else Path(path).parent).resolve()
+    root = Path(path).resolve()
+    if not root.is_dir():
+        # File arguments are how pre-commit calls this. Their project is the
+        # directory the command runs in, not whichever folder the first staged
+        # file sits in: imports resolve from there and so do baseline paths.
+        cwd = Path.cwd().resolve()
+        root = cwd if root.is_relative_to(cwd) else root.parent
     run = Run.start(Path.cwd(), f"raceguard scan {' '.join(paths)}")
     _configure_logging(verbose, run.id)
 
@@ -400,7 +407,14 @@ def fix(
     from .scanner.suppress import suppressions_from
     from .synth import from_config
 
-    cfg = _load(config)
+    try:
+        cfg = _load(config)
+    except ConfigError:
+        # Printing a diff needs no database and no targets, so it needs no
+        # raceguard.yaml either. Everything that reverifies still does.
+        if config or apply or target or rule:
+            raise
+        _fix_preview(Path(path).resolve(), finding)
     run = Run.start(cfg.root, "raceguard fix")
     _configure_logging(verbose, run.id)
 
@@ -537,6 +551,31 @@ def _make_reverifier(cfg: Config, migration=None):
     return reverify
 
 
+def _fix_preview(root: Path, finding: str | None) -> None:
+    """`raceguard fix` before `raceguard init`: scan, print the diffs, write nothing."""
+    from .patch import propose
+    from .scanner import ScanOptions
+    from .scanner import scan as run_scan
+
+    result = run_scan([str(root)], ScanOptions(min_confidence=Confidence.medium, root=root))
+    findings = [f for f in result.findings if not finding or f.id == finding]
+    if not findings:
+        console.print("[yellow]nothing to fix: no matching finding above medium confidence[/]")
+    for item in findings:
+        out.print(
+            text_report.render_patch(propose(item, None, root=root), colour=out.is_terminal),
+            highlight=False,
+            markup=False,
+            soft_wrap=True,
+        )
+        out.print("")
+    console.print(
+        "[dim]Diffs only. `raceguard init`, then `raceguard fix --apply`, applies one "
+        "and proves it under concurrent load.[/]"
+    )
+    raise typer.Exit(EXIT_OK)
+
+
 def _fix_hygiene(rule: str, cfg: Config, run: Run, *, apply: bool) -> None:
     if rule != "missing_rate_limit":
         raise RaceGuardError(
@@ -580,6 +619,136 @@ def init(
     out.print(
         "[dim]Review it: auth headers, payload values, and any invariant marked as "
         "a suggestion need a human decision.[/]"
+    )
+    raise typer.Exit(EXIT_OK)
+
+
+# --------------------------------------------------------------------------
+# adopt: every integration step, once, in order
+# --------------------------------------------------------------------------
+
+ACTION_REF = "Yadnyesh8/ReceGuard@v1"
+REPO_URL = "https://github.com/Yadnyesh8/ReceGuard"
+BASELINE_PATH = ".raceguard/baseline.json"
+
+_WORKFLOW = """\
+name: raceguard
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write   # upload-sarif
+jobs:
+  raceguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # changed-only gating needs the merge base
+      - uses: {action}
+        id: raceguard
+        with:
+          fail-on: high
+{baseline}      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: ${{{{ steps.raceguard.outputs.sarif }}}}
+          category: raceguard
+"""
+
+_PRE_COMMIT = f"""\
+  - repo: {REPO_URL}
+    rev: v{TOOL_VERSION}
+    hooks:
+      - id: raceguard
+"""
+
+
+@app.command()
+def adopt(
+    path: str = typer.Argument(".", help="Repository root."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Say what would be written."),
+) -> None:
+    """Wire RaceGuard into this repository. Creates files, never overwrites one.
+
+    Scans, records today's findings as a baseline so the first build is green
+    and only NEW windows block, writes the CI workflow, and prints the two
+    snippets it will not edit into your files for you.
+    """
+    from .ci.baseline import Baseline
+    from .scanner import ScanOptions
+    from .scanner import scan as run_scan
+    from .scanner.suppress import suppressions_from
+
+    root = Path(path).resolve()
+    result = run_scan(
+        [str(root)],
+        ScanOptions(
+            min_confidence=Confidence.low,
+            root=root,
+            config_suppressions=suppressions_from(_config_near(root)),
+        ),
+    )
+    counts = {c.value: sum(f.confidence is c for f in result.findings) for c in Confidence}
+    out.print(
+        f"scanned {result.files_scanned} file(s): "
+        + ", ".join(f"{n} {level}" for level, n in counts.items())
+    )
+
+    def create(relative: str, content: str, why: str) -> None:
+        target = root / relative
+        if target.exists():
+            out.print(f"  [dim]kept[/]     {relative}")
+            return
+        if not dry_run:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+        out.print(
+            f"  [green]{'would write' if dry_run else 'wrote'}[/]    {relative}  [dim]{why}[/]"
+        )
+
+    # Run folders and the parse cache stay out of git; the baseline goes in.
+    create(".raceguard/.gitignore", "runs/\ncache/\n", "keeps run artifacts out of git")
+    has_baseline = (root / BASELINE_PATH).exists()
+    if result.findings and not has_baseline:
+        if not dry_run:
+            Baseline.from_findings(result.findings).write(root / BASELINE_PATH)
+        has_baseline = True
+        out.print(
+            f"  [green]{'would write' if dry_run else 'wrote'}[/]    {BASELINE_PATH}  "
+            f"[dim]{len(result.findings)} existing finding(s) reported, not blocking[/]"
+        )
+
+    baseline_line = f"          baseline: {BASELINE_PATH}\n" if has_baseline else ""
+    baseline_flag = f" --baseline {BASELINE_PATH}" if has_baseline else ""
+    if (root / ".gitlab-ci.yml").exists():
+        out.print("  [yellow]add[/]      to .gitlab-ci.yml:")
+        out.print(
+            f"    include:\n      - remote: {REPO_URL.replace('github.com', 'raw.githubusercontent.com')}"
+            "/main/ci/gitlab/raceguard.gitlab-ci.yml",
+            markup=False,
+        )
+    elif (root / ".github").is_dir() or not (root / ".git").exists():
+        create(
+            ".github/workflows/raceguard.yml",
+            _WORKFLOW.format(action=ACTION_REF, baseline=baseline_line),
+            "static scan on every push and pull request, no Docker",
+        )
+    else:
+        out.print(f"  [yellow]add[/]      to your CI: raceguard ci{baseline_flag}")
+
+    pre_commit = root / ".pre-commit-config.yaml"
+    if pre_commit.exists() and "raceguard" not in pre_commit.read_text(encoding="utf-8"):
+        out.print("  [yellow]add[/]      under `repos:` in .pre-commit-config.yaml:")
+        out.print(_PRE_COMMIT.rstrip(), markup=False)
+
+    out.print("\nnext")
+    if result.findings:
+        out.print(
+            f"  raceguard fix --finding {result.findings[0].id}   [dim]# a diff, nothing written[/]"
+        )
+    out.print("  raceguard mcp install claude-code --write      [dim]# findings while you edit[/]")
+    out.print(
+        "  raceguard init && raceguard verify             [dim]# prove one under load (Docker)[/]"
     )
     raise typer.Exit(EXIT_OK)
 

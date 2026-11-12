@@ -107,6 +107,13 @@ class Finding(BaseModel):
     is_async: bool = True
     suppressed: bool = False
     suppression_reason: str | None = None
+    # Other files holding part of the window (a service module the handler
+    # calls into). Editing one of them is a change to this finding.
+    related_files: list[str] = Field(default_factory=list)
+
+    @property
+    def files(self) -> set[str]:
+        return {self.read_site.file, *self.related_files}
 
     @property
     def fingerprint(self) -> str:

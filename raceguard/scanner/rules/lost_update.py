@@ -16,6 +16,8 @@ from .base import (
     decision_between,
     guard_verdict,
     linked,
+    pair_guarded,
+    partial_guard,
     register,
 )
 
@@ -31,10 +33,13 @@ def detect(ctx: RuleContext) -> list[Finding]:
         for write in ctx.analysis.writes:
             if not after(read, write):
                 continue
-            if ctx.is_claimed(read.line, write.line):
+            if ctx.is_claimed(read, write):
                 continue
             if not linked(read, write, ctx.analysis):
                 continue
+            if pair_guarded(ctx, read, write):
+                continue
+            note = partial_guard(ctx, read, write, partial)
             if write.guards & {
                 "atomic_expression",
                 "with_for_update",
@@ -58,7 +63,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
                 if write.site is not None and write.site.construct in {"insert", "orm_add"}:
                     continue
 
-            confidence, why = base_confidence(ctx, read, write, decision, partial)
+            confidence, why = base_confidence(ctx, read, write, decision, note)
             findings.append(
                 ctx.make_finding(
                     pattern="lost_update",
@@ -66,7 +71,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
                     write=write,
                     decision=decision,
                     confidence=confidence,
-                    guard_partial=partial,
+                    guard_partial=note,
                     explanation=(
                         "a value read from the database is written back without "
                         "anything holding the row in between; " + why

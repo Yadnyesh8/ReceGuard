@@ -4,15 +4,17 @@ Taint propagates through direct assignment, attribute access on a tainted
 object, tuple unpacking from a tainted call, and membership in a list or dict
 that is later iterated.
 
-No interprocedural analysis in v1. If the write happens inside a helper the
-finding is recorded at medium confidence with the call site as the write span.
-Interprocedural is the single largest source of both missed bugs and false
-positives and it deserves its own release with its own evaluation.
+Calls into project code are followed (see ``analyze_handler`` and
+``project.py``): the helper's body is walked by the same visitor, so its reads,
+decisions and writes join the handler's graph, ordered at the call that reached
+them. Anything found across a call is reported at medium confidence.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import libcst as cst
 from libcst.metadata import PositionProvider
@@ -27,6 +29,14 @@ from .matchers import (
     dotted,
     string_literal,
 )
+
+if TYPE_CHECKING:
+    from .project import ClassRef, Helper, ProjectIndex
+
+# How far a call chain is followed out of the handler. Three covers
+# route -> service -> repository; past that the taint links are too loose to
+# trust and the finding would be noise.
+MAX_HOPS = 3
 
 # Names whose call almost always ends the transaction; used for ordering checks.
 _COMMIT_METHODS = frozenset({"commit", "flush"})
@@ -64,7 +74,7 @@ class Decision:
     kind: str  # "if" | "assert" | "boolop" | "compare" | "ternary"
     is_threshold: bool  # a comparison against something, not just a None check
     is_existence: bool  # `if x is None` / `if not x` -> create-if-absent shape
-    seq: float = 0.0
+    seq: tuple = ()
     # Which way an existence test points, and the shape of its `if`. Telling
     # "fail unless it exists" from "fail if it already exists" needs both.
     absent_when_true: bool | None = None
@@ -72,7 +82,7 @@ class Decision:
     else_lines: tuple[int, int] | None = None
     body_exits: bool = False
 
-    def row_absent_at(self, write_seq: float) -> bool:
+    def row_absent_at(self, write_seq: tuple) -> bool:
         """Can the row this test looked for be missing when the write runs?
 
         ``if user is None: raise`` guarantees it exists from there on, which is
@@ -81,7 +91,12 @@ class Decision:
         """
         if self.absent_when_true is None:
             return True
-        line = int(write_seq)
+        # The write's line in the function this test lives in: its own line when
+        # they share a function, the line of the call that reached it otherwise.
+        frame = len(self.seq) - 2
+        line = -1
+        if frame >= 0 and len(write_seq) >= frame + 2 and write_seq[:frame] == self.seq[:frame]:
+            line = write_seq[frame]
         if self.body_lines and self.body_lines[0] <= line <= self.body_lines[1]:
             return self.absent_when_true
         if self.else_lines and self.else_lines[0] <= line <= self.else_lines[1]:
@@ -103,11 +118,28 @@ class Write:
     kind: str  # "augassign" | "assign_attr" | "call" | "helper_call"
     decrement: bool = False
     guards: set[str] = field(default_factory=set)
-    seq: float = 0.0
+    seq: tuple = ()
     # The value stored was computed from the value read. Without this a write
     # overwrites but cannot lose an update: `item.name = body.name` means the
     # same whatever the row held, and last-write-wins is what the client asked.
     derived: bool = False
+
+
+@dataclass
+class Scope:
+    """The function currently being walked: the handler, or a helper it reached."""
+
+    module: str
+    cls: str | None
+    positions: Mapping
+    # Execution position of the call that entered this function. Every seq
+    # stamped inside starts with it, so helper contents sort exactly where the
+    # call sits, at any depth.
+    prefix: tuple = ()
+    # Set when this function lives in another file: sites are then reported at
+    # the handler-side call, where the suppression and the fix belong.
+    anchor: tuple[int, int] | None = None
+    instances: dict[str, ClassRef] = field(default_factory=dict)  # name -> class
 
 
 @dataclass
@@ -120,10 +152,16 @@ class HandlerAnalysis:
     unresolved: list[str] = field(default_factory=list)
     dynamic_sql: bool = False
     commits: list[int] = field(default_factory=list)
-    helper_calls: dict[str, int] = field(default_factory=dict)  # name -> line
+    # Everything below is keyed by Helper.key.
+    helpers: dict[str, Helper] = field(default_factory=dict)
+    helper_calls: dict[str, int] = field(default_factory=dict)  # key -> line
     helper_call_nodes: dict[str, cst.Call] = field(default_factory=dict)
-    helper_call_seq: dict[str, float] = field(default_factory=dict)
+    helper_call_seq: dict[str, tuple] = field(default_factory=dict)
+    helper_call_span: dict[str, tuple[int, int]] = field(default_factory=dict)
+    helper_call_scope: dict[str, Scope] = field(default_factory=dict)
     helper_assign: dict[str, str] = field(default_factory=dict)  # helper -> bound name
+    # Every call that carries a guard, so a rule can ask what it guards.
+    guard_sites: list[Site] = field(default_factory=list)
     has_retry_wrapper: bool = False
     serializable: bool = False
     statement_lines: dict[int, int] = field(default_factory=dict)
@@ -144,16 +182,22 @@ class HandlerVisitor(cst.CSTVisitor):
 
     METADATA_DEPENDENCIES = (PositionProvider,)
 
-    def __init__(self, positions, local_functions: set[str] | None = None) -> None:
-        self.positions = positions
-        self.local_functions = local_functions or set()
+    def __init__(
+        self,
+        positions,
+        index: ProjectIndex | None = None,
+        module: str = "",
+        cls: str | None = None,
+    ) -> None:
+        self.index = index
+        self.scope = Scope(module=module, cls=cls, positions=positions)
         self.analysis = HandlerAnalysis()
         self._seen_calls: set[int] = set()
         # One Site per Call node. The assignment binder and the call visitor
         # both classify the same node, and taint linking is by identity, so
         # handing out two Site objects for one call silently breaks every link.
         self._sites: dict[int, Site] = {}
-        self._node_seq: dict[int, float] = {}
+        self._node_seq: dict[int, tuple] = {}
         self._tie_break = 0
         # The handler body is visited more than once (see analyze_handler): a
         # write whose taint only exists after a helper was inlined is invisible
@@ -164,33 +208,88 @@ class HandlerVisitor(cst.CSTVisitor):
 
     # -- position helper --------------------------------------------------
 
-    def _span(self, node: cst.CSTNode) -> tuple[int, int]:
+    def _true_span(self, node: cst.CSTNode) -> tuple[int, int]:
+        """Where the node sits in its own file. Ordering uses this."""
         try:
-            pos = self.positions[node]
+            pos = self.scope.positions[node]
             return pos.start.line, pos.end.line
         except (KeyError, Exception):  # pragma: no cover - metadata gap
             return 0, 0
 
+    def _span(self, node: cst.CSTNode) -> tuple[int, int]:
+        """Where the node is reported: the handler-side call for foreign code."""
+        return self.scope.anchor or self._true_span(node)
+
+    # -- call targets -----------------------------------------------------
+
+    def _resolve(self, func: cst.BaseExpression) -> Helper | None:
+        """The project function this expression calls, when it can be known."""
+        if self.index is None:
+            return None
+        if isinstance(func, cst.Name):
+            name = func.value
+        elif isinstance(func, cst.Attribute):
+            name = dotted(func)
+            if "." not in name:  # `(await x()).first()`: the receiver is unknown
+                return None
+        else:
+            return None
+        scope = self.scope
+        return self.index.resolve_call(scope.module, name, scope.cls, scope.instances)
+
+    def _note_helper_call(
+        self, helper: Helper, node: cst.Call | None, span: tuple[int, int], seq: tuple
+    ) -> None:
+        analysis = self.analysis
+        analysis.helpers[helper.key] = helper
+        analysis.helper_calls[helper.key] = span[0]
+        if node is not None:
+            analysis.helper_call_nodes.setdefault(helper.key, node)
+        analysis.helper_call_seq.setdefault(helper.key, seq)
+        analysis.helper_call_span.setdefault(helper.key, span)
+        analysis.helper_call_scope.setdefault(helper.key, self.scope)
+
+    def enter_function(self, node: cst.FunctionDef) -> None:
+        """Parameters that carry a service instance, or a ``Depends`` loader.
+
+        ``item: Item = Depends(get_item)`` runs ``get_item`` before the body,
+        so it is treated as a call at the top of the function bound to ``item``.
+        """
+        if self.index is None:
+            return
+        self.scope.instances.update(self.index.param_classes(self.scope.module, node))
+        params = [*node.params.params, *node.params.kwonly_params]
+        for position, param in enumerate(params):
+            call = _depends_call(param)
+            if call is None or not call.args:
+                continue
+            helper = self._resolve(call.args[0].value)
+            if helper is None:
+                continue
+            seq = (*self.scope.prefix, 0, position)
+            self._note_helper_call(helper, None, self._span(param), seq)
+            self.analysis.helper_assign[helper.key] = param.name.value
+
     # -- reads and writes -------------------------------------------------
 
-    def _seq_for(self, node: cst.CSTNode) -> float:
+    def _seq_for(self, node: cst.CSTNode) -> tuple:
         """Execution order for one node, stable across re-visits.
 
-        Derived from source position rather than a bare counter: the handler
-        body is walked more than once (helper inlining needs a second pass),
-        and a counter would hand the same statement a different, larger
-        number each time, silently inverting every ordering check in the
-        rules. Within the handler body, source position IS execution order.
-        Nodes pulled in from an inlined helper are re-stamped afterwards to
-        the position of the call that reached them.
+        Derived from source position rather than a bare counter: bodies are
+        walked more than once (helper inlining needs further passes), and a
+        counter would hand the same statement a different, larger number each
+        time, silently inverting every ordering check in the rules. Within one
+        function, source position IS execution order. A node inside a helper
+        carries the seq of the call that reached it as a prefix, and a tuple
+        sorts after its own prefix and before the caller's next statement.
         """
         key = id(node)
         existing = self._node_seq.get(key)
         if existing is not None:
             return existing
-        start, _ = self._span(node)
+        start, _ = self._true_span(node)
         self._tie_break += 1
-        seq = float(start) + self._tie_break * 1e-4
+        seq = (*self.scope.prefix, start, self._tie_break)
         self._node_seq[key] = seq
         return seq
 
@@ -221,11 +320,18 @@ class HandlerVisitor(cst.CSTVisitor):
             )
 
         self.analysis.guards |= site.guards
+        if site.guards and site not in self.analysis.guard_sites:
+            self.analysis.guard_sites.append(site)
 
         if site.method in _COMMIT_METHODS:
             self.analysis.commits.append(start)
 
-        if site.role is Role.read:
+        # A call into project code is followed, whatever its name looks like:
+        # `repo.first(...)` on our own repository class is not Session.first.
+        helper = self._resolve(node.func)
+        if helper is not None:
+            self._note_helper_call(helper, node, (start, end), site.seq)
+        elif site.role is Role.read:
             # `result.scalar_one_or_none()` names no model of its own; it
             # inherits the one from the statement it is unwrapping.
             if not site.models and site.receiver:
@@ -250,13 +356,6 @@ class HandlerVisitor(cst.CSTVisitor):
                     derived=self._call_stores_read_value(site, node),
                 )
             )
-        else:
-            # A call into a locally defined helper is a possible hidden write.
-            base = dotted(node.func)
-            if base in self.local_functions:
-                self.analysis.helper_calls[base] = start
-                self.analysis.helper_call_nodes.setdefault(base, node)
-                self.analysis.helper_call_seq.setdefault(base, site.seq)
 
     # -- assignment and taint --------------------------------------------
 
@@ -332,9 +431,14 @@ class HandlerVisitor(cst.CSTVisitor):
             # it to whatever that helper actually read.
             call = value.expression if isinstance(value, cst.Await) else value
             if isinstance(call, cst.Call) and isinstance(target, cst.Name):
-                base = dotted(call.func)
-                if base in self.local_functions:
-                    self.analysis.helper_assign[base] = target.value
+                helper = self._resolve(call.func)
+                if helper is not None:
+                    self.analysis.helper_assign[helper.key] = target.value
+                elif self.index is not None:
+                    # `svc = WalletService(db)`: later `svc.withdraw()` is ours.
+                    ref = self.index.resolve_class(self.scope.module, dotted(call.func))
+                    if ref is not None:
+                        self.scope.instances[target.value] = ref
             # Propagate taint through ANY expression built from a tainted
             # name: an alias, an attribute read (`s = item.stock`), arithmetic
             # (`new_stock = item.stock - qty`), or membership in a container
@@ -378,10 +482,10 @@ class HandlerVisitor(cst.CSTVisitor):
         if decision is None:
             return
         decision.absent_when_true = _absent_when_true(node.test)
-        decision.body_lines = self._span(node.body)
+        decision.body_lines = self._true_span(node.body)
         decision.body_exits = _always_exits(node.body)
         if node.orelse is not None:
-            decision.else_lines = self._span(node.orelse)
+            decision.else_lines = self._true_span(node.orelse)
 
     def _bind_inline_read(self, test: cst.BaseExpression) -> None:
         """`if db.query(X).first():` decides on a read that never got a name."""
@@ -452,7 +556,7 @@ class HandlerVisitor(cst.CSTVisitor):
         node = value
         if isinstance(node, cst.Await):
             node = node.expression
-        if not isinstance(node, cst.Call):
+        if not isinstance(node, cst.Call) or self._resolve(node.func) is not None:
             return None
         site = self._site_for(node)
         if site.role is Role.read and site not in self.analysis.reads:
@@ -460,6 +564,8 @@ class HandlerVisitor(cst.CSTVisitor):
             # the read here; visit_Call will reuse this same Site object.
             self.analysis.reads.append(site)
             self.analysis.guards |= site.guards
+            if site.guards and site not in self.analysis.guard_sites:
+                self.analysis.guard_sites.append(site)
         return site if site.role is Role.read else None
 
     def _add_write(self, write: Write) -> None:
@@ -646,14 +752,29 @@ def _string_constants(node: cst.CSTNode | None) -> set[str]:
     return out
 
 
-def _bind_parameters(
-    visitor: HandlerVisitor, helper: cst.FunctionDef, call: cst.Call | None
-) -> None:
+def _depends_call(param: cst.Param) -> cst.Call | None:
+    """``= Depends(fn)`` as a default, or inside ``Annotated[T, Depends(fn)]``."""
+    found: list[cst.Call] = []
+
+    class _V(cst.CSTVisitor):
+        def visit_Call(self, call: cst.Call) -> None:
+            if dotted(call.func).rsplit(".", 1)[-1] in {"Depends", "Security"}:
+                found.append(call)
+
+    for node in (param.default, param.annotation):
+        if node is not None:
+            node.visit(_V())
+    return found[0] if found else None
+
+
+def _bind_parameters(visitor: HandlerVisitor, helper: Helper, call: cst.Call | None) -> None:
     """Map call site arguments onto helper parameter names, positionally and
     by keyword, so taint survives the hop."""
     if call is None:
         return
-    params = [p.name.value for p in helper.params.params]
+    params = [p.name.value for p in helper.node.params.params]
+    if helper.cls and params:
+        params = params[1:]  # self
     positional = [a for a in call.args if a.keyword is None]
     for index, arg in enumerate(positional):
         if index >= len(params):
@@ -675,90 +796,92 @@ def _transfer(visitor: HandlerVisitor, source: cst.BaseExpression, param: str) -
 def analyze_handler(
     node: cst.FunctionDef,
     positions,
-    local_functions: set[str] | None = None,
-    helper_bodies: dict[str, cst.FunctionDef] | None = None,
-    max_hops: int = 1,
+    index: ProjectIndex | None = None,
+    module: str = "",
+    cls: str | None = None,
+    max_hops: int = MAX_HOPS,
 ) -> HandlerAnalysis:
-    """Analyse one handler, optionally following one hop into local helpers.
+    """Analyse one handler, following calls into project code.
 
-    A single hop is deliberate. FastAPI codebases routinely put the real work
-    in a helper (a sync handler bridging to async through ``asyncio.run`` is
-    the common case), and refusing to look would miss the bug entirely. Going
-    deeper is where interprocedural analysis starts generating both false
-    positives and false negatives, so it waits for its own release with its
-    own evaluation. Anything found across the hop is reported at medium
-    confidence, never high.
+    FastAPI codebases routinely put the real work in a service function, a
+    service class or a ``Depends`` loader, and refusing to look misses the bug
+    entirely. Calls are followed ``max_hops`` deep, into any scanned module.
+    Anything found across a call is reported at medium confidence, never high:
+    the taint link across a call boundary is by parameter position and by the
+    helper's first read, which is a good guess and not a proof.
     """
-    visitor = HandlerVisitor(positions, local_functions)
+    visitor = HandlerVisitor(positions, index, module, cls)
+    visitor.enter_function(node)
     node.body.visit(visitor)
     analysis = visitor.analysis
 
-    if not helper_bodies or max_hops < 1:
+    if index is None or max_hops < 1:
         return analysis
 
     before = (len(analysis.reads), len(analysis.writes))
-    visited: set[str] = {node.name.value}
-    frontier = [name for name in analysis.helper_calls if name in helper_bodies]
+    root = visitor.scope
+    scopes: dict[str, Scope] = {}
+    visited: set[str] = set()
 
-    for _ in range(max_hops):
-        next_frontier: list[str] = []
-        for name in frontier:
-            if name in visited:
-                continue
-            visited.add(name)
-            helper = helper_bodies.get(name)
-            if helper is None:
-                continue
-            # Bind the helper's parameters to the taint of the matching
-            # argument at the call site. Without this the write inside the
-            # helper refers to a parameter name the handler never tainted, and
-            # the read and the write never link.
-            _bind_parameters(visitor, helper, analysis.helper_call_nodes.get(name))
-            reads_before = len(analysis.reads)
-            writes_before = len(analysis.writes)
-            decisions_before = len(analysis.decisions)
-            # Same visitor object: taint, sites and guards stay in one graph,
-            # which is what links a read in the helper to a write in the helper
-            # and to anything the handler already bound.
-            helper.body.visit(visitor)
-            # A helper that exists to fetch a row taints the name it was
-            # assigned to in the handler.
-            # Everything the helper contributed executes AT the call site, not
-            # where it happens to sit in the file. Re-stamp it so the ordering
-            # checks in the rules see the real execution order.
-            call_seq = analysis.helper_call_seq.get(name)
-            if call_seq is not None:
-                # Rank ACROSS reads, writes and decisions together. Numbering
-                # each list from its own zero destroys the relative order among
-                # them, which is precisely what the rules test, and the failure
-                # is invisible: every item still has a plausible number.
-                fresh = (
-                    analysis.reads[reads_before:]
-                    + analysis.writes[writes_before:]
-                    + analysis.decisions[decisions_before:]
-                )
-                for rank, item in enumerate(sorted(fresh, key=lambda i: i.seq)):
-                    item.seq = call_seq + (rank + 1) * 1e-6
+    def inline(key: str, depth: int) -> None:
+        if key in visited or depth > max_hops:
+            return
+        visited.add(key)
+        helper = analysis.helpers[key]
+        info = index.load(helper.module)
+        if info is None or helper.node is node:
+            return
+        caller = analysis.helper_call_scope[key]
+        # Code in another file is reported at the call that reached it.
+        anchor = caller.anchor
+        if anchor is None and helper.module != module:
+            anchor = analysis.helper_call_span[key]
+        scope = Scope(
+            module=helper.module,
+            cls=helper.cls,
+            positions=info.positions,
+            prefix=analysis.helper_call_seq[key],
+            anchor=anchor,
+        )
+        scopes[key] = scope
+        # Bind the helper's parameters to the taint of the matching argument.
+        # Without this the write inside the helper refers to a parameter name
+        # the handler never tainted, and the read and the write never link.
+        _bind_parameters(visitor, helper, analysis.helper_call_nodes.get(key))
+        known = set(analysis.helper_calls)
+        reads_before = len(analysis.reads)
+        # Same visitor object: taint, sites and guards stay in one graph, which
+        # is what links a read in the helper to a write in the helper and to
+        # anything the handler already bound.
+        visitor.scope = scope
+        visitor.enter_function(helper.node)
+        helper.node.body.visit(visitor)
+        visitor.scope = root
+        for child in [k for k in analysis.helper_calls if k not in known]:
+            inline(child, depth + 1)
+        # A helper that exists to fetch a row taints the name it was assigned
+        # to at the call site, with the first read it or its callees made.
+        bound = analysis.helper_assign.get(key)
+        if bound and len(analysis.reads) > reads_before:
+            analysis.taints[bound] = Taint(bound, analysis.reads[reads_before])
+        analysis.inlined_helpers.append(key)
 
-            bound = analysis.helper_assign.get(name)
-            if bound and len(analysis.reads) > reads_before:
-                analysis.taints[bound] = Taint(bound, analysis.reads[reads_before])
-            analysis.inlined_helpers.append(name)
-            next_frontier.extend(
-                n for n in analysis.helper_calls if n in helper_bodies and n not in visited
-            )
-        frontier = next_frontier
+    for key in list(analysis.helper_calls):
+        inline(key, 1)
 
     if analysis.inlined_helpers:
-        # A write in the handler that depends on a name only tainted by an
-        # inlined helper is invisible on the first pass, because the handler
-        # body was walked before the helper existed. One more pass over the
-        # handler closes that gap; the dedupe above keeps it idempotent.
-        for _ in range(2):
-            taints_before = len(analysis.taints)
-            writes_before = len(analysis.writes)
+        # A write that depends on a name only tainted by an inlined helper is
+        # invisible on the first pass, because that body was walked before the
+        # helper was. Walk everything again until nothing new appears; seqs
+        # are positional and the visitor dedupes, so this is idempotent.
+        for _ in range(3):
+            state = (len(analysis.taints), len(analysis.writes), len(analysis.decisions))
             node.body.visit(visitor)
-            if len(analysis.taints) == taints_before and len(analysis.writes) == writes_before:
+            for key in analysis.inlined_helpers:
+                visitor.scope = scopes[key]
+                analysis.helpers[key].node.body.visit(visitor)
+            visitor.scope = root
+            if state == (len(analysis.taints), len(analysis.writes), len(analysis.decisions)):
                 break
 
     if (len(analysis.reads), len(analysis.writes)) != before and analysis.inlined_helpers:
