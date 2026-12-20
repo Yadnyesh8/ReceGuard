@@ -7,8 +7,10 @@ One process, one origin. Registering issues a bearer token, and that token opens
 ``examples/shop``. It never sees a visitor's code; that is what the local
 install is for.
 
-``HOST``, ``PORT`` and ``RACEGUARD_SITE_DB`` configure it. Behind a TLS proxy,
-also set ``FORWARDED_ALLOW_IPS`` to the proxy so rate limits see real clients.
+``HOST`` and ``PORT`` configure it. Accounts go to PostgreSQL when
+``DATABASE_URL`` is set and to the SQLite file ``RACEGUARD_SITE_DB`` otherwise.
+Behind a TLS proxy, also set ``FORWARDED_ALLOW_IPS`` to the proxy so rate limits
+see real clients. On Vercel, ``api/index.py`` serves the same app.
 """
 
 from __future__ import annotations
@@ -22,9 +24,9 @@ import re
 import secrets
 import sqlite3
 import time
-from collections import defaultdict, deque
 from contextlib import closing
 from pathlib import Path
+from typing import Any
 
 from mcp.server.auth.provider import AccessToken
 from starlette.applications import Starlette
@@ -66,12 +68,17 @@ CREATE TABLE IF NOT EXISTS users (
     password BLOB NOT NULL,
     token_hash TEXT NOT NULL UNIQUE,
     token_hint TEXT NOT NULL,
-    created INTEGER NOT NULL
+    created BIGINT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
     hash TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL REFERENCES users(id),
-    expires INTEGER NOT NULL
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    expires BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS hits (
+    key TEXT PRIMARY KEY,
+    count BIGINT NOT NULL,
+    expires BIGINT NOT NULL
 );
 """
 
@@ -87,42 +94,70 @@ def _scrypt(password: str, salt: bytes) -> bytes:
 
 
 class Accounts:
-    """Users, sessions and one MCP token each. Only hashes are stored."""
+    """Users, sessions, one MCP token each, and rate limits. Only hashes are stored.
 
-    # ponytail: SQLite on one disk, one server process. Move to PostgreSQL when
-    # the site needs a second instance or the host has no persistent volume.
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(self._db()) as db:
+    ``database`` is a ``postgres://`` URL, or a path for SQLite.
+    """
+
+    def __init__(self, database: Path | str) -> None:
+        self.url = database if isinstance(database, str) else None
+        self.taken: type[Exception] = sqlite3.IntegrityError
+        if self.url:
+            import psycopg
+
+            self.taken = psycopg.errors.UniqueViolation
+            schema = SCHEMA.replace("BLOB", "BYTEA").replace(
+                "INTEGER PRIMARY KEY AUTOINCREMENT",
+                "BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY",
+            )
+            with psycopg.connect(self.url, connect_timeout=10) as pg:
+                # Two instances can start at once, and IF NOT EXISTS races in PostgreSQL.
+                pg.execute("SELECT pg_advisory_xact_lock(7223)")
+                pg.execute(schema)
+                # Supabase serves the public schema over HTTP to anyone with the public
+                # key. With RLS on and no policies, only this owner connection reads it.
+                for table in ("users", "sessions", "hits"):
+                    pg.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+            return
+        self.path = Path(database)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript(SCHEMA)
 
-    def _db(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=10)
-        db.row_factory = sqlite3.Row
-        return db
+    def _run(self, sql: str, *args: object) -> Any:
+        """One statement in its own transaction. Returns its first row, or None."""
+        # ponytail: a connection per statement. Point DATABASE_URL at a pooler, or
+        # add psycopg_pool if connecting ever dominates the response time.
+        if self.url:
+            import psycopg
+            from psycopg.rows import dict_row
+
+            # prepare_threshold: transaction poolers cannot hold prepared statements.
+            with psycopg.connect(
+                self.url, connect_timeout=10, row_factory=dict_row, prepare_threshold=None
+            ) as pg:
+                cursor = pg.execute(sql.replace("?", "%s"), args)
+                return cursor.fetchone() if cursor.description else None
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            db.row_factory = sqlite3.Row
+            return next(iter(db.execute(sql, args).fetchall()), None)
 
     def register(self, email: str, password: str) -> tuple[int, str] | None:
         """``(user id, token)``, or None when the email is taken."""
         salt, token = secrets.token_bytes(16), "rg_" + secrets.token_urlsafe(32)
-        row = (email, salt, _scrypt(password, salt), _sha(token), token[-4:], int(time.time()))
-        with closing(self._db()) as db, db:
-            try:
-                cursor = db.execute(
-                    "INSERT INTO users (email, salt, password, token_hash, token_hint, created)"
-                    " VALUES (?, ?, ?, ?, ?, ?)",
-                    row,
-                )
-            except sqlite3.IntegrityError:
-                return None
-        return int(cursor.lastrowid or 0), token
+        try:
+            created = self._run(
+                "INSERT INTO users (email, salt, password, token_hash, token_hint, created)"
+                " VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+                email, salt, _scrypt(password, salt), _sha(token), token[-4:], int(time.time()),
+            )  # fmt: skip
+        except self.taken:
+            return None
+        return created["id"], token
 
     def login(self, email: str, password: str) -> int | None:
-        with closing(self._db()) as db:
-            row = db.execute(
-                "SELECT id, salt, password FROM users WHERE email = ?", (email,)
-            ).fetchone()
+        row = self._run("SELECT id, salt, password FROM users WHERE email = ?", email)
         # Hash either way, so the response time does not say who has an account.
         attempt = _scrypt(password, row["salt"] if row else b"no such account.")
         matches = hmac.compare_digest(attempt, row["password"] if row else bytes(64))
@@ -131,39 +166,45 @@ class Accounts:
     def rotate(self, user_id: int) -> str:
         """A new token in one UPDATE, which also revokes the old one."""
         token = "rg_" + secrets.token_urlsafe(32)
-        with closing(self._db()) as db, db:
-            db.execute(
-                "UPDATE users SET token_hash = ?, token_hint = ? WHERE id = ?",
-                (_sha(token), token[-4:], user_id),
-            )
+        self._run(
+            "UPDATE users SET token_hash = ?, token_hint = ? WHERE id = ?",
+            _sha(token), token[-4:], user_id,
+        )  # fmt: skip
         return token
 
     def token_exists(self, token: str) -> bool:
-        with closing(self._db()) as db:
-            found = db.execute("SELECT 1 FROM users WHERE token_hash = ?", (_sha(token),))
-            return found.fetchone() is not None
+        return self._run("SELECT 1 FROM users WHERE token_hash = ?", _sha(token)) is not None
 
     def start_session(self, user_id: int) -> str:
         session, now = secrets.token_urlsafe(32), int(time.time())
-        with closing(self._db()) as db, db:
-            db.execute("DELETE FROM sessions WHERE expires < ?", (now,))
-            db.execute(
-                "INSERT INTO sessions VALUES (?, ?, ?)",
-                (_sha(session), user_id, now + SESSION_SECONDS),
-            )
+        self._run("DELETE FROM sessions WHERE expires < ?", now)
+        self._run("DELETE FROM hits WHERE expires < ?", now)
+        self._run(
+            "INSERT INTO sessions VALUES (?, ?, ?)", _sha(session), user_id, now + SESSION_SECONDS
+        )
         return session
 
     def end_session(self, session: str) -> None:
-        with closing(self._db()) as db, db:
-            db.execute("DELETE FROM sessions WHERE hash = ?", (_sha(session),))
+        self._run("DELETE FROM sessions WHERE hash = ?", _sha(session))
 
-    def user(self, session: str) -> sqlite3.Row | None:
-        with closing(self._db()) as db:
-            return db.execute(
-                "SELECT u.id, u.email, u.token_hint FROM users u JOIN sessions s"
-                " ON s.user_id = u.id WHERE s.hash = ? AND s.expires > ?",
-                (_sha(session), int(time.time())),
-            ).fetchone()
+    def user(self, session: str) -> Any:
+        return self._run(
+            "SELECT u.id, u.email, u.token_hint FROM users u JOIN sessions s"
+            " ON s.user_id = u.id WHERE s.hash = ? AND s.expires > ?",
+            _sha(session), int(time.time()),
+        )  # fmt: skip
+
+    def allow(self, key: str, limit: int, window: int) -> bool:
+        """Count one hit, in the database so every instance shares the count."""
+        now = int(time.time())
+        row = self._run(
+            "INSERT INTO hits VALUES (?, 1, ?) ON CONFLICT (key) DO UPDATE SET"
+            " count = CASE WHEN hits.expires <= ? THEN 1 ELSE hits.count + 1 END,"
+            " expires = CASE WHEN hits.expires <= ? THEN excluded.expires ELSE hits.expires END"
+            " RETURNING count",
+            _sha(key), now + window, now, now,
+        )  # fmt: skip
+        return row["count"] <= limit
 
 
 class AccountVerifier(StaticTokenVerifier):
@@ -177,6 +218,8 @@ class AccountVerifier(StaticTokenVerifier):
     def configured(self) -> bool:
         return True
 
+    # ponytail: HostedApp calls this on the event loop, so requests in one process
+    # queue behind the lookup. Make that seam async if hosted traffic grows.
     def verify(self, token: str) -> AccessToken | None:
         if not self.accounts.token_exists(token):
             return None
@@ -186,26 +229,12 @@ class AccountVerifier(StaticTokenVerifier):
         )
 
 
-class RateLimit:
-    # ponytail: in memory, so per process and reset by a restart. Use the proxy's
-    # limiter or Redis if this ever runs as more than one process.
-    def __init__(self, limit: int, window: float) -> None:
-        self.limit, self.window = limit, window
-        self.hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def allow(self, key: str) -> bool:
-        now = time.monotonic()
-        if len(self.hits) > 10_000:
-            self.hits = defaultdict(
-                deque, {k: v for k, v in self.hits.items() if v and now - v[-1] < self.window}
-            )
-        hits = self.hits[key]
-        while hits and now - hits[0] > self.window:
-            hits.popleft()
-        if len(hits) >= self.limit:
-            return False
-        hits.append(now)
-        return True
+def _client(scope) -> str:
+    # Vercel sets x-real-ip itself and drops one sent by the visitor. Anywhere
+    # else a visitor could forge it, so only the connection's address counts.
+    if os.environ.get("VERCEL"):
+        return dict(scope["headers"]).get(b"x-real-ip", b"unknown").decode("latin-1")
+    return (scope.get("client") or ("unknown", 0))[0]
 
 
 async def _body(request: Request) -> dict:
@@ -240,10 +269,8 @@ async def _credentials(request: Request) -> tuple[str, str]:
     return email, password
 
 
-def create_app(db_path: Path, *, host: str = "127.0.0.1", port: int = 8000):
-    accounts = Accounts(db_path)
-    attempts = RateLimit(20, 600)
-    calls = RateLimit(120, 60)
+def create_app(database: Path | str, *, host: str = "127.0.0.1", port: int = 8000):
+    accounts = Accounts(database)
 
     settings = MCPSettings.from_env({"RACEGUARD_MCP_ROOT": str(SHOP), **os.environ})
     settings.transport, settings.host, settings.port = "http", host, port
@@ -253,11 +280,12 @@ def create_app(db_path: Path, *, host: str = "127.0.0.1", port: int = 8000):
     hosted, _ = build_http_app(settings)
     hosted.verifier = AccountVerifier(accounts)
 
-    def throttle(request: Request) -> None:
-        if not attempts.allow(request.client.host if request.client else "unknown"):
+    async def throttle(request: Request) -> None:
+        key = f"attempts {_client(request.scope)}"
+        if not await asyncio.to_thread(accounts.allow, key, 20, 600):
             raise HTTPException(429, "Too many attempts. Wait ten minutes and try again.")
 
-    async def signed_in(request: Request) -> sqlite3.Row:
+    async def signed_in(request: Request) -> Any:
         user = await asyncio.to_thread(accounts.user, request.cookies.get(COOKIE, ""))
         if user is None:
             raise HTTPException(401, "Sign in first.")
@@ -273,7 +301,7 @@ def create_app(db_path: Path, *, host: str = "127.0.0.1", port: int = 8000):
         return response
 
     async def register(request: Request) -> JSONResponse:
-        throttle(request)
+        await throttle(request)
         email, password = await _credentials(request)
         created = await asyncio.to_thread(accounts.register, email, password)
         if created is None:
@@ -283,7 +311,7 @@ def create_app(db_path: Path, *, host: str = "127.0.0.1", port: int = 8000):
         return await with_session(request, user_id, body, 201)
 
     async def login(request: Request) -> JSONResponse:
-        throttle(request)
+        await throttle(request)
         email, password = await _credentials(request)
         user_id = await asyncio.to_thread(accounts.login, email, password)
         if user_id is None:
@@ -330,8 +358,9 @@ def create_app(db_path: Path, *, host: str = "127.0.0.1", port: int = 8000):
     async def app(scope, receive, send) -> None:
         path = scope.get("path", "")
         if scope["type"] == "lifespan" or path in MCP_PATHS or path.startswith("/mcp/"):
-            client = (scope.get("client") or ("unknown", 0))[0]
-            if path.startswith("/mcp") and not calls.allow(client):
+            if path.startswith("/mcp") and not await asyncio.to_thread(
+                accounts.allow, f"calls {_client(scope)}", 120, 60
+            ):
                 busy = JSONResponse({"error": "rate limited"}, 429, {"retry-after": "60"})
                 await busy(scope, receive, send)
                 return
@@ -352,8 +381,12 @@ def main() -> None:
     import uvicorn
 
     host, port = os.environ.get("HOST", "127.0.0.1"), int(os.environ.get("PORT", "8000"))
-    db = Path(os.environ.get("RACEGUARD_SITE_DB", REPO / ".raceguard" / "site.db"))
-    uvicorn.run(create_app(db, host=host, port=port), host=host, port=port)
+    path = Path(os.environ.get("RACEGUARD_SITE_DB", REPO / ".raceguard" / "site.db"))
+    uvicorn.run(
+        create_app(os.environ.get("DATABASE_URL") or path, host=host, port=port),
+        host=host,
+        port=port,
+    )
 
 
 if __name__ == "__main__":

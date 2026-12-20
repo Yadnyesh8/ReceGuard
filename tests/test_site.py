@@ -1,4 +1,4 @@
-"""The website's accounts and the MCP access they grant. No Docker, no network."""
+"""The website's accounts and the MCP access they grant. Docker only for PostgreSQL."""
 
 from __future__ import annotations
 
@@ -19,9 +19,30 @@ import server  # noqa: E402
 USER = {"email": "dev@example.com", "password": "correct horse battery"}
 
 
+@pytest.fixture(scope="module")
+def postgres():
+    from testcontainers.postgres import PostgresContainer
+
+    with PostgresContainer("postgres:16-alpine", driver=None) as container:
+        yield container.get_connection_url()
+
+
+@pytest.fixture(params=["sqlite", pytest.param("postgres", marks=pytest.mark.docker)])
+def database(request, tmp_path: Path):
+    """SQLite is the local default. PostgreSQL is what the deployed site runs on."""
+    if request.param == "sqlite":
+        return tmp_path / "site.db"
+    import psycopg
+
+    url = request.getfixturevalue("postgres")
+    with psycopg.connect(url) as db:
+        db.execute("DROP TABLE IF EXISTS sessions, users, hits")
+    return url
+
+
 @pytest.fixture
-def client(tmp_path: Path):
-    app = server.create_app(tmp_path / "site.db")
+def client(database):
+    app = server.create_app(database)
     with TestClient(app, base_url="http://127.0.0.1:8000") as test_client:
         yield test_client
 
@@ -65,8 +86,8 @@ def test_hosted_tokens_cannot_verify_or_leave_the_example(client):
     assert "outside the project root" in call(client, token, path="/etc").text
 
 
-def test_simultaneous_signups_create_one_account(tmp_path):
-    accounts = server.Accounts(tmp_path / "site.db")
+def test_simultaneous_signups_create_one_account(database):
+    accounts = server.Accounts(database)
     with ThreadPoolExecutor(8) as pool:
         results = list(pool.map(lambda _: accounts.register("a@b.co", "x" * 12), range(8)))
     assert sum(r is not None for r in results) == 1
@@ -96,6 +117,38 @@ def test_cross_site_forms_and_floods_are_refused(client):
     assert codes[0] == 401 and codes[-1] == 429
 
 
+@pytest.mark.docker
+@pytest.mark.parametrize("database", ["postgres"], indirect=True)
+def test_instances_can_start_together_and_share_one_limit(database):
+    with ThreadPoolExecutor(6) as pool:
+        instances = list(pool.map(lambda _: server.Accounts(database), range(6)))
+        allowed = list(pool.map(lambda a: a.allow("ip", 4, 60), instances))
+    assert sum(allowed) == 4
+    assert instances[0].allow("ip", 4, 0) is False  # still inside the first window
+    assert instances[0].allow("other", 1, 0) and instances[0].allow("other", 1, 0)
+
+
+def test_static_pages_on_vercel_send_the_same_headers() -> None:
+    config = json.loads((Path(__file__).parent.parent / "vercel.json").read_text())
+    sent = [(h["key"].encode(), h["value"].encode()) for h in config["headers"][0]["headers"]]
+    assert sent == server.HEADERS
+
+
+@pytest.mark.docker
+@pytest.mark.parametrize("database", ["postgres"], indirect=True)
+def test_other_database_roles_see_no_accounts(database):
+    import psycopg
+
+    server.Accounts(database).register("a@b.co", "x" * 12)
+    with psycopg.connect(database) as db:
+        db.execute("CREATE ROLE visitor")
+        db.execute("GRANT SELECT ON users, sessions, hits TO visitor")
+        db.execute("SET ROLE visitor")
+        assert db.execute("SELECT * FROM users").fetchall() == []
+        db.rollback()
+
+
+@pytest.mark.parametrize("database", ["sqlite"], indirect=True)
 def test_no_secret_is_stored_in_the_clear(client, tmp_path):
     token = client.post("/api/register", json=USER).json()["token"]
     stored = b"".join(p.read_bytes() for p in tmp_path.iterdir())
