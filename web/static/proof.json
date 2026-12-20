@@ -1,0 +1,4295 @@
+{
+ "recorded": "2026-12-20",
+ "version": "0.1.0",
+ "machine": "Darwin arm64",
+ "buyers": 10,
+ "before": [
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 10.11,
+     "status": 200
+    },
+    {
+     "start_ms": 0.87,
+     "end_ms": 10.95,
+     "status": 409
+    },
+    {
+     "start_ms": 0.21,
+     "end_ms": 11.13,
+     "status": 200
+    },
+    {
+     "start_ms": 1.54,
+     "end_ms": 11.72,
+     "status": 409
+    },
+    {
+     "start_ms": 1.08,
+     "end_ms": 12.3,
+     "status": 409
+    },
+    {
+     "start_ms": 0.67,
+     "end_ms": 12.63,
+     "status": 409
+    },
+    {
+     "start_ms": 1.82,
+     "end_ms": 13.09,
+     "status": 409
+    },
+    {
+     "start_ms": 1.3,
+     "end_ms": 14.15,
+     "status": 409
+    },
+    {
+     "start_ms": 0.42,
+     "end_ms": 14.57,
+     "status": 409
+    },
+    {
+     "start_ms": 2.11,
+     "end_ms": 14.87,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.8,
+     "status": 200
+    },
+    {
+     "start_ms": 0.26,
+     "end_ms": 9.55,
+     "status": 200
+    },
+    {
+     "start_ms": 0.89,
+     "end_ms": 10.1,
+     "status": 409
+    },
+    {
+     "start_ms": 1.72,
+     "end_ms": 10.95,
+     "status": 409
+    },
+    {
+     "start_ms": 0.68,
+     "end_ms": 11.49,
+     "status": 409
+    },
+    {
+     "start_ms": 1.13,
+     "end_ms": 12.34,
+     "status": 409
+    },
+    {
+     "start_ms": 2.01,
+     "end_ms": 13.44,
+     "status": 409
+    },
+    {
+     "start_ms": 0.46,
+     "end_ms": 13.81,
+     "status": 409
+    },
+    {
+     "start_ms": 2.25,
+     "end_ms": 14.09,
+     "status": 409
+    },
+    {
+     "start_ms": 1.43,
+     "end_ms": 14.39,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.87,
+     "status": 200
+    },
+    {
+     "start_ms": 0.31,
+     "end_ms": 9.64,
+     "status": 200
+    },
+    {
+     "start_ms": 0.99,
+     "end_ms": 10.5,
+     "status": 409
+    },
+    {
+     "start_ms": 1.74,
+     "end_ms": 11.27,
+     "status": 409
+    },
+    {
+     "start_ms": 0.79,
+     "end_ms": 11.69,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 12.4,
+     "status": 409
+    },
+    {
+     "start_ms": 1.95,
+     "end_ms": 13.32,
+     "status": 409
+    },
+    {
+     "start_ms": 0.57,
+     "end_ms": 13.83,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 14.26,
+     "status": 409
+    },
+    {
+     "start_ms": 2.23,
+     "end_ms": 14.43,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.73,
+     "status": 200
+    },
+    {
+     "start_ms": 0.28,
+     "end_ms": 10.03,
+     "status": 200
+    },
+    {
+     "start_ms": 1.0,
+     "end_ms": 10.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.76,
+     "end_ms": 11.11,
+     "status": 409
+    },
+    {
+     "start_ms": 0.8,
+     "end_ms": 11.69,
+     "status": 409
+    },
+    {
+     "start_ms": 1.21,
+     "end_ms": 12.12,
+     "status": 409
+    },
+    {
+     "start_ms": 1.96,
+     "end_ms": 13.23,
+     "status": 409
+    },
+    {
+     "start_ms": 0.55,
+     "end_ms": 13.58,
+     "status": 409
+    },
+    {
+     "start_ms": 2.18,
+     "end_ms": 14.06,
+     "status": 409
+    },
+    {
+     "start_ms": 1.49,
+     "end_ms": 14.39,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.42,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 9.47,
+     "status": 200
+    },
+    {
+     "start_ms": 0.9,
+     "end_ms": 9.59,
+     "status": 409
+    },
+    {
+     "start_ms": 1.55,
+     "end_ms": 10.44,
+     "status": 409
+    },
+    {
+     "start_ms": 0.68,
+     "end_ms": 11.06,
+     "status": 409
+    },
+    {
+     "start_ms": 1.1,
+     "end_ms": 11.46,
+     "status": 409
+    },
+    {
+     "start_ms": 1.76,
+     "end_ms": 12.55,
+     "status": 409
+    },
+    {
+     "start_ms": 0.47,
+     "end_ms": 12.88,
+     "status": 409
+    },
+    {
+     "start_ms": 2.04,
+     "end_ms": 13.27,
+     "status": 409
+    },
+    {
+     "start_ms": 1.38,
+     "end_ms": 13.71,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.43,
+     "status": 200
+    },
+    {
+     "start_ms": 0.23,
+     "end_ms": 9.56,
+     "status": 200
+    },
+    {
+     "start_ms": 0.83,
+     "end_ms": 10.06,
+     "status": 409
+    },
+    {
+     "start_ms": 1.45,
+     "end_ms": 10.8,
+     "status": 409
+    },
+    {
+     "start_ms": 0.63,
+     "end_ms": 11.12,
+     "status": 409
+    },
+    {
+     "start_ms": 1.04,
+     "end_ms": 11.56,
+     "status": 409
+    },
+    {
+     "start_ms": 1.66,
+     "end_ms": 12.18,
+     "status": 409
+    },
+    {
+     "start_ms": 1.91,
+     "end_ms": 12.97,
+     "status": 409
+    },
+    {
+     "start_ms": 1.24,
+     "end_ms": 13.45,
+     "status": 409
+    },
+    {
+     "start_ms": 0.43,
+     "end_ms": 13.75,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.88,
+     "status": 200
+    },
+    {
+     "start_ms": 0.3,
+     "end_ms": 9.93,
+     "status": 200
+    },
+    {
+     "start_ms": 0.93,
+     "end_ms": 10.38,
+     "status": 409
+    },
+    {
+     "start_ms": 1.6,
+     "end_ms": 11.34,
+     "status": 409
+    },
+    {
+     "start_ms": 0.75,
+     "end_ms": 11.75,
+     "status": 409
+    },
+    {
+     "start_ms": 1.15,
+     "end_ms": 12.34,
+     "status": 409
+    },
+    {
+     "start_ms": 1.81,
+     "end_ms": 12.85,
+     "status": 409
+    },
+    {
+     "start_ms": 1.99,
+     "end_ms": 13.41,
+     "status": 409
+    },
+    {
+     "start_ms": 1.36,
+     "end_ms": 14.2,
+     "status": 409
+    },
+    {
+     "start_ms": 0.55,
+     "end_ms": 14.57,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 7.5,
+     "status": 200
+    },
+    {
+     "start_ms": 0.23,
+     "end_ms": 8.35,
+     "status": 200
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 9.03,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 9.53,
+     "status": 409
+    },
+    {
+     "start_ms": 0.7,
+     "end_ms": 10.03,
+     "status": 409
+    },
+    {
+     "start_ms": 1.1,
+     "end_ms": 11.28,
+     "status": 409
+    },
+    {
+     "start_ms": 1.74,
+     "end_ms": 11.67,
+     "status": 409
+    },
+    {
+     "start_ms": 0.47,
+     "end_ms": 12.01,
+     "status": 409
+    },
+    {
+     "start_ms": 1.95,
+     "end_ms": 12.4,
+     "status": 409
+    },
+    {
+     "start_ms": 1.32,
+     "end_ms": 12.73,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 7.9,
+     "status": 200
+    },
+    {
+     "start_ms": 0.32,
+     "end_ms": 8.65,
+     "status": 200
+    },
+    {
+     "start_ms": 1.05,
+     "end_ms": 9.13,
+     "status": 409
+    },
+    {
+     "start_ms": 1.7,
+     "end_ms": 9.89,
+     "status": 409
+    },
+    {
+     "start_ms": 0.76,
+     "end_ms": 10.58,
+     "status": 409
+    },
+    {
+     "start_ms": 1.3,
+     "end_ms": 11.13,
+     "status": 409
+    },
+    {
+     "start_ms": 1.9,
+     "end_ms": 11.91,
+     "status": 409
+    },
+    {
+     "start_ms": 0.55,
+     "end_ms": 12.25,
+     "status": 409
+    },
+    {
+     "start_ms": 1.49,
+     "end_ms": 12.97,
+     "status": 409
+    },
+    {
+     "start_ms": 2.09,
+     "end_ms": 13.26,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.27,
+     "status": 200
+    },
+    {
+     "start_ms": 0.25,
+     "end_ms": 9.25,
+     "status": 200
+    },
+    {
+     "start_ms": 0.89,
+     "end_ms": 9.99,
+     "status": 409
+    },
+    {
+     "start_ms": 1.54,
+     "end_ms": 10.62,
+     "status": 409
+    },
+    {
+     "start_ms": 0.68,
+     "end_ms": 11.1,
+     "status": 409
+    },
+    {
+     "start_ms": 1.16,
+     "end_ms": 11.95,
+     "status": 409
+    },
+    {
+     "start_ms": 1.89,
+     "end_ms": 12.71,
+     "status": 409
+    },
+    {
+     "start_ms": 0.48,
+     "end_ms": 13.05,
+     "status": 409
+    },
+    {
+     "start_ms": 2.12,
+     "end_ms": 13.35,
+     "status": 409
+    },
+    {
+     "start_ms": 1.34,
+     "end_ms": 13.71,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.47,
+     "status": 200
+    },
+    {
+     "start_ms": 0.86,
+     "end_ms": 9.43,
+     "status": 409
+    },
+    {
+     "start_ms": 0.25,
+     "end_ms": 9.96,
+     "status": 200
+    },
+    {
+     "start_ms": 1.56,
+     "end_ms": 10.45,
+     "status": 409
+    },
+    {
+     "start_ms": 0.66,
+     "end_ms": 10.88,
+     "status": 409
+    },
+    {
+     "start_ms": 1.06,
+     "end_ms": 11.77,
+     "status": 409
+    },
+    {
+     "start_ms": 1.83,
+     "end_ms": 12.34,
+     "status": 409
+    },
+    {
+     "start_ms": 2.08,
+     "end_ms": 13.18,
+     "status": 409
+    },
+    {
+     "start_ms": 1.3,
+     "end_ms": 13.49,
+     "status": 409
+    },
+    {
+     "start_ms": 0.46,
+     "end_ms": 13.81,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.32,
+     "status": 200
+    },
+    {
+     "start_ms": 0.2,
+     "end_ms": 9.46,
+     "status": 200
+    },
+    {
+     "start_ms": 0.82,
+     "end_ms": 9.96,
+     "status": 409
+    },
+    {
+     "start_ms": 1.45,
+     "end_ms": 10.51,
+     "status": 409
+    },
+    {
+     "start_ms": 0.62,
+     "end_ms": 11.27,
+     "status": 409
+    },
+    {
+     "start_ms": 1.02,
+     "end_ms": 11.99,
+     "status": 409
+    },
+    {
+     "start_ms": 1.65,
+     "end_ms": 12.89,
+     "status": 409
+    },
+    {
+     "start_ms": 0.4,
+     "end_ms": 13.21,
+     "status": 409
+    },
+    {
+     "start_ms": 1.88,
+     "end_ms": 13.58,
+     "status": 409
+    },
+    {
+     "start_ms": 1.23,
+     "end_ms": 14.02,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.12,
+     "status": 200
+    },
+    {
+     "start_ms": 0.24,
+     "end_ms": 9.19,
+     "status": 200
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 9.7,
+     "status": 409
+    },
+    {
+     "start_ms": 1.59,
+     "end_ms": 10.18,
+     "status": 409
+    },
+    {
+     "start_ms": 0.7,
+     "end_ms": 10.8,
+     "status": 409
+    },
+    {
+     "start_ms": 1.16,
+     "end_ms": 11.5,
+     "status": 409
+    },
+    {
+     "start_ms": 0.48,
+     "end_ms": 12.45,
+     "status": 409
+    },
+    {
+     "start_ms": 1.79,
+     "end_ms": 12.91,
+     "status": 409
+    },
+    {
+     "start_ms": 1.99,
+     "end_ms": 13.42,
+     "status": 409
+    },
+    {
+     "start_ms": 1.38,
+     "end_ms": 13.79,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.62,
+     "status": 200
+    },
+    {
+     "start_ms": 0.25,
+     "end_ms": 9.62,
+     "status": 200
+    },
+    {
+     "start_ms": 0.84,
+     "end_ms": 10.35,
+     "status": 409
+    },
+    {
+     "start_ms": 1.43,
+     "end_ms": 10.95,
+     "status": 409
+    },
+    {
+     "start_ms": 0.67,
+     "end_ms": 11.37,
+     "status": 409
+    },
+    {
+     "start_ms": 1.07,
+     "end_ms": 12.53,
+     "status": 409
+    },
+    {
+     "start_ms": 1.63,
+     "end_ms": 12.98,
+     "status": 409
+    },
+    {
+     "start_ms": 0.47,
+     "end_ms": 13.52,
+     "status": 409
+    },
+    {
+     "start_ms": 1.8,
+     "end_ms": 13.87,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 14.16,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.6,
+     "status": 200
+    },
+    {
+     "start_ms": 0.33,
+     "end_ms": 9.52,
+     "status": 200
+    },
+    {
+     "start_ms": 1.01,
+     "end_ms": 10.28,
+     "status": 409
+    },
+    {
+     "start_ms": 1.61,
+     "end_ms": 10.84,
+     "status": 409
+    },
+    {
+     "start_ms": 0.8,
+     "end_ms": 11.61,
+     "status": 409
+    },
+    {
+     "start_ms": 1.2,
+     "end_ms": 12.46,
+     "status": 409
+    },
+    {
+     "start_ms": 1.84,
+     "end_ms": 13.39,
+     "status": 409
+    },
+    {
+     "start_ms": 0.59,
+     "end_ms": 13.73,
+     "status": 409
+    },
+    {
+     "start_ms": 2.05,
+     "end_ms": 14.05,
+     "status": 409
+    },
+    {
+     "start_ms": 1.4,
+     "end_ms": 14.43,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 7.81,
+     "status": 200
+    },
+    {
+     "start_ms": 0.25,
+     "end_ms": 8.55,
+     "status": 200
+    },
+    {
+     "start_ms": 0.85,
+     "end_ms": 9.29,
+     "status": 409
+    },
+    {
+     "start_ms": 1.47,
+     "end_ms": 9.81,
+     "status": 409
+    },
+    {
+     "start_ms": 0.66,
+     "end_ms": 10.51,
+     "status": 409
+    },
+    {
+     "start_ms": 1.06,
+     "end_ms": 11.72,
+     "status": 409
+    },
+    {
+     "start_ms": 1.75,
+     "end_ms": 12.37,
+     "status": 409
+    },
+    {
+     "start_ms": 0.44,
+     "end_ms": 12.72,
+     "status": 409
+    },
+    {
+     "start_ms": 2.01,
+     "end_ms": 13.05,
+     "status": 409
+    },
+    {
+     "start_ms": 1.29,
+     "end_ms": 13.35,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.6,
+     "status": 200
+    },
+    {
+     "start_ms": 0.8,
+     "end_ms": 9.65,
+     "status": 409
+    },
+    {
+     "start_ms": 0.2,
+     "end_ms": 10.15,
+     "status": 200
+    },
+    {
+     "start_ms": 1.41,
+     "end_ms": 10.79,
+     "status": 409
+    },
+    {
+     "start_ms": 0.6,
+     "end_ms": 11.13,
+     "status": 409
+    },
+    {
+     "start_ms": 0.99,
+     "end_ms": 11.94,
+     "status": 409
+    },
+    {
+     "start_ms": 1.67,
+     "end_ms": 12.87,
+     "status": 409
+    },
+    {
+     "start_ms": 2.01,
+     "end_ms": 13.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.18,
+     "end_ms": 13.56,
+     "status": 409
+    },
+    {
+     "start_ms": 0.4,
+     "end_ms": 13.84,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.51,
+     "status": 200
+    },
+    {
+     "start_ms": 0.22,
+     "end_ms": 9.59,
+     "status": 200
+    },
+    {
+     "start_ms": 0.84,
+     "end_ms": 9.73,
+     "status": 409
+    },
+    {
+     "start_ms": 1.55,
+     "end_ms": 10.47,
+     "status": 409
+    },
+    {
+     "start_ms": 0.64,
+     "end_ms": 11.1,
+     "status": 409
+    },
+    {
+     "start_ms": 1.04,
+     "end_ms": 11.97,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 12.79,
+     "status": 409
+    },
+    {
+     "start_ms": 0.43,
+     "end_ms": 13.19,
+     "status": 409
+    },
+    {
+     "start_ms": 2.09,
+     "end_ms": 13.59,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 13.94,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.72,
+     "status": 200
+    },
+    {
+     "start_ms": 0.29,
+     "end_ms": 10.0,
+     "status": 200
+    },
+    {
+     "start_ms": 0.93,
+     "end_ms": 10.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 11.17,
+     "status": 409
+    },
+    {
+     "start_ms": 0.73,
+     "end_ms": 11.68,
+     "status": 409
+    },
+    {
+     "start_ms": 1.09,
+     "end_ms": 12.1,
+     "status": 409
+    },
+    {
+     "start_ms": 1.74,
+     "end_ms": 12.5,
+     "status": 409
+    },
+    {
+     "start_ms": 1.95,
+     "end_ms": 13.45,
+     "status": 409
+    },
+    {
+     "start_ms": 1.31,
+     "end_ms": 14.03,
+     "status": 409
+    },
+    {
+     "start_ms": 0.53,
+     "end_ms": 14.42,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 2,
+   "sold": 2,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.14,
+     "status": 200
+    },
+    {
+     "start_ms": 0.24,
+     "end_ms": 8.91,
+     "status": 200
+    },
+    {
+     "start_ms": 0.86,
+     "end_ms": 9.41,
+     "status": 409
+    },
+    {
+     "start_ms": 1.49,
+     "end_ms": 10.19,
+     "status": 409
+    },
+    {
+     "start_ms": 0.68,
+     "end_ms": 10.83,
+     "status": 409
+    },
+    {
+     "start_ms": 1.06,
+     "end_ms": 11.43,
+     "status": 409
+    },
+    {
+     "start_ms": 1.68,
+     "end_ms": 12.51,
+     "status": 409
+    },
+    {
+     "start_ms": 0.45,
+     "end_ms": 12.86,
+     "status": 409
+    },
+    {
+     "start_ms": 1.9,
+     "end_ms": 13.2,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 13.58,
+     "status": 409
+    }
+   ]
+  }
+ ],
+ "after": [
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.9,
+     "status": 200
+    },
+    {
+     "start_ms": 0.24,
+     "end_ms": 10.77,
+     "status": 409
+    },
+    {
+     "start_ms": 0.83,
+     "end_ms": 11.41,
+     "status": 409
+    },
+    {
+     "start_ms": 1.46,
+     "end_ms": 13.7,
+     "status": 409
+    },
+    {
+     "start_ms": 0.64,
+     "end_ms": 14.64,
+     "status": 409
+    },
+    {
+     "start_ms": 1.01,
+     "end_ms": 15.07,
+     "status": 409
+    },
+    {
+     "start_ms": 1.66,
+     "end_ms": 30.83,
+     "status": 409
+    },
+    {
+     "start_ms": 1.21,
+     "end_ms": 31.33,
+     "status": 409
+    },
+    {
+     "start_ms": 0.45,
+     "end_ms": 35.4,
+     "status": 409
+    },
+    {
+     "start_ms": 1.87,
+     "end_ms": 35.76,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.57,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 11.7,
+     "status": 409
+    },
+    {
+     "start_ms": 1.02,
+     "end_ms": 12.3,
+     "status": 409
+    },
+    {
+     "start_ms": 1.59,
+     "end_ms": 12.72,
+     "status": 409
+    },
+    {
+     "start_ms": 0.81,
+     "end_ms": 44.4,
+     "status": 409
+    },
+    {
+     "start_ms": 1.39,
+     "end_ms": 44.86,
+     "status": 409
+    },
+    {
+     "start_ms": 1.2,
+     "end_ms": 49.8,
+     "status": 409
+    },
+    {
+     "start_ms": 1.96,
+     "end_ms": 50.23,
+     "status": 409
+    },
+    {
+     "start_ms": 0.54,
+     "end_ms": 50.63,
+     "status": 409
+    },
+    {
+     "start_ms": 1.78,
+     "end_ms": 50.78,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 10.63,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 12.84,
+     "status": 409
+    },
+    {
+     "start_ms": 1.07,
+     "end_ms": 13.19,
+     "status": 409
+    },
+    {
+     "start_ms": 1.82,
+     "end_ms": 13.55,
+     "status": 409
+    },
+    {
+     "start_ms": 0.78,
+     "end_ms": 45.25,
+     "status": 409
+    },
+    {
+     "start_ms": 2.03,
+     "end_ms": 45.78,
+     "status": 409
+    },
+    {
+     "start_ms": 1.6,
+     "end_ms": 49.99,
+     "status": 409
+    },
+    {
+     "start_ms": 2.24,
+     "end_ms": 50.32,
+     "status": 409
+    },
+    {
+     "start_ms": 0.52,
+     "end_ms": 50.74,
+     "status": 409
+    },
+    {
+     "start_ms": 1.37,
+     "end_ms": 50.93,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.71,
+     "status": 200
+    },
+    {
+     "start_ms": 0.26,
+     "end_ms": 13.48,
+     "status": 409
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 14.13,
+     "status": 409
+    },
+    {
+     "start_ms": 1.58,
+     "end_ms": 15.06,
+     "status": 409
+    },
+    {
+     "start_ms": 0.72,
+     "end_ms": 38.79,
+     "status": 409
+    },
+    {
+     "start_ms": 1.11,
+     "end_ms": 39.19,
+     "status": 409
+    },
+    {
+     "start_ms": 0.5,
+     "end_ms": 39.66,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 43.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.32,
+     "end_ms": 43.74,
+     "status": 409
+    },
+    {
+     "start_ms": 2.08,
+     "end_ms": 43.88,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 10.15,
+     "status": 200
+    },
+    {
+     "start_ms": 0.28,
+     "end_ms": 11.93,
+     "status": 409
+    },
+    {
+     "start_ms": 1.12,
+     "end_ms": 12.52,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 13.11,
+     "status": 409
+    },
+    {
+     "start_ms": 0.89,
+     "end_ms": 45.21,
+     "status": 409
+    },
+    {
+     "start_ms": 1.64,
+     "end_ms": 46.14,
+     "status": 409
+    },
+    {
+     "start_ms": 2.06,
+     "end_ms": 49.88,
+     "status": 409
+    },
+    {
+     "start_ms": 1.38,
+     "end_ms": 50.29,
+     "status": 409
+    },
+    {
+     "start_ms": 2.25,
+     "end_ms": 50.83,
+     "status": 409
+    },
+    {
+     "start_ms": 0.61,
+     "end_ms": 51.04,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.58,
+     "status": 200
+    },
+    {
+     "start_ms": 0.24,
+     "end_ms": 10.44,
+     "status": 409
+    },
+    {
+     "start_ms": 1.04,
+     "end_ms": 11.08,
+     "status": 409
+    },
+    {
+     "start_ms": 1.63,
+     "end_ms": 12.7,
+     "status": 409
+    },
+    {
+     "start_ms": 0.8,
+     "end_ms": 13.49,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 14.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 22.64,
+     "status": 409
+    },
+    {
+     "start_ms": 1.46,
+     "end_ms": 23.23,
+     "status": 409
+    },
+    {
+     "start_ms": 2.07,
+     "end_ms": 23.7,
+     "status": 409
+    },
+    {
+     "start_ms": 0.51,
+     "end_ms": 26.98,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.89,
+     "status": 200
+    },
+    {
+     "start_ms": 0.21,
+     "end_ms": 9.91,
+     "status": 409
+    },
+    {
+     "start_ms": 0.89,
+     "end_ms": 10.73,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 11.75,
+     "status": 409
+    },
+    {
+     "start_ms": 0.67,
+     "end_ms": 13.43,
+     "status": 409
+    },
+    {
+     "start_ms": 1.11,
+     "end_ms": 13.84,
+     "status": 409
+    },
+    {
+     "start_ms": 1.72,
+     "end_ms": 14.87,
+     "status": 409
+    },
+    {
+     "start_ms": 1.31,
+     "end_ms": 23.1,
+     "status": 409
+    },
+    {
+     "start_ms": 0.43,
+     "end_ms": 23.88,
+     "status": 409
+    },
+    {
+     "start_ms": 1.92,
+     "end_ms": 27.86,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 10.52,
+     "status": 200
+    },
+    {
+     "start_ms": 0.26,
+     "end_ms": 12.68,
+     "status": 409
+    },
+    {
+     "start_ms": 0.95,
+     "end_ms": 13.0,
+     "status": 409
+    },
+    {
+     "start_ms": 1.67,
+     "end_ms": 13.68,
+     "status": 409
+    },
+    {
+     "start_ms": 0.69,
+     "end_ms": 38.07,
+     "status": 409
+    },
+    {
+     "start_ms": 1.9,
+     "end_ms": 46.01,
+     "status": 409
+    },
+    {
+     "start_ms": 1.2,
+     "end_ms": 50.73,
+     "status": 409
+    },
+    {
+     "start_ms": 2.12,
+     "end_ms": 51.19,
+     "status": 409
+    },
+    {
+     "start_ms": 0.46,
+     "end_ms": 51.57,
+     "status": 409
+    },
+    {
+     "start_ms": 1.42,
+     "end_ms": 51.89,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.71,
+     "status": 200
+    },
+    {
+     "start_ms": 0.24,
+     "end_ms": 10.44,
+     "status": 409
+    },
+    {
+     "start_ms": 0.88,
+     "end_ms": 11.08,
+     "status": 409
+    },
+    {
+     "start_ms": 1.58,
+     "end_ms": 13.05,
+     "status": 409
+    },
+    {
+     "start_ms": 0.67,
+     "end_ms": 14.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.07,
+     "end_ms": 14.56,
+     "status": 409
+    },
+    {
+     "start_ms": 1.88,
+     "end_ms": 22.52,
+     "status": 409
+    },
+    {
+     "start_ms": 1.3,
+     "end_ms": 30.87,
+     "status": 409
+    },
+    {
+     "start_ms": 0.46,
+     "end_ms": 35.31,
+     "status": 409
+    },
+    {
+     "start_ms": 2.22,
+     "end_ms": 35.69,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.89,
+     "status": 200
+    },
+    {
+     "start_ms": 0.23,
+     "end_ms": 10.82,
+     "status": 409
+    },
+    {
+     "start_ms": 0.96,
+     "end_ms": 11.36,
+     "status": 409
+    },
+    {
+     "start_ms": 1.93,
+     "end_ms": 12.38,
+     "status": 409
+    },
+    {
+     "start_ms": 1.32,
+     "end_ms": 14.42,
+     "status": 409
+    },
+    {
+     "start_ms": 0.7,
+     "end_ms": 14.64,
+     "status": 409
+    },
+    {
+     "start_ms": 2.15,
+     "end_ms": 23.67,
+     "status": 409
+    },
+    {
+     "start_ms": 0.46,
+     "end_ms": 24.08,
+     "status": 409
+    },
+    {
+     "start_ms": 1.61,
+     "end_ms": 24.53,
+     "status": 409
+    },
+    {
+     "start_ms": 2.36,
+     "end_ms": 28.89,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.54,
+     "status": 200
+    },
+    {
+     "start_ms": 0.22,
+     "end_ms": 9.27,
+     "status": 409
+    },
+    {
+     "start_ms": 0.87,
+     "end_ms": 9.84,
+     "status": 409
+    },
+    {
+     "start_ms": 1.51,
+     "end_ms": 11.47,
+     "status": 409
+    },
+    {
+     "start_ms": 0.67,
+     "end_ms": 12.46,
+     "status": 409
+    },
+    {
+     "start_ms": 1.09,
+     "end_ms": 12.79,
+     "status": 409
+    },
+    {
+     "start_ms": 1.74,
+     "end_ms": 13.09,
+     "status": 409
+    },
+    {
+     "start_ms": 1.28,
+     "end_ms": 21.99,
+     "status": 409
+    },
+    {
+     "start_ms": 1.94,
+     "end_ms": 22.54,
+     "status": 409
+    },
+    {
+     "start_ms": 0.44,
+     "end_ms": 26.59,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.79,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 10.41,
+     "status": 409
+    },
+    {
+     "start_ms": 1.03,
+     "end_ms": 11.04,
+     "status": 409
+    },
+    {
+     "start_ms": 1.71,
+     "end_ms": 12.88,
+     "status": 409
+    },
+    {
+     "start_ms": 0.73,
+     "end_ms": 13.83,
+     "status": 409
+    },
+    {
+     "start_ms": 1.27,
+     "end_ms": 14.32,
+     "status": 409
+    },
+    {
+     "start_ms": 1.98,
+     "end_ms": 22.49,
+     "status": 409
+    },
+    {
+     "start_ms": 1.47,
+     "end_ms": 23.38,
+     "status": 409
+    },
+    {
+     "start_ms": 2.26,
+     "end_ms": 23.89,
+     "status": 409
+    },
+    {
+     "start_ms": 0.49,
+     "end_ms": 27.29,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.41,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 9.92,
+     "status": 409
+    },
+    {
+     "start_ms": 1.1,
+     "end_ms": 10.92,
+     "status": 409
+    },
+    {
+     "start_ms": 1.76,
+     "end_ms": 12.87,
+     "status": 409
+    },
+    {
+     "start_ms": 0.87,
+     "end_ms": 13.37,
+     "status": 409
+    },
+    {
+     "start_ms": 1.33,
+     "end_ms": 13.95,
+     "status": 409
+    },
+    {
+     "start_ms": 1.95,
+     "end_ms": 30.39,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 30.95,
+     "status": 409
+    },
+    {
+     "start_ms": 2.15,
+     "end_ms": 34.39,
+     "status": 409
+    },
+    {
+     "start_ms": 0.59,
+     "end_ms": 34.79,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 10.16,
+     "status": 200
+    },
+    {
+     "start_ms": 0.32,
+     "end_ms": 10.93,
+     "status": 409
+    },
+    {
+     "start_ms": 1.0,
+     "end_ms": 11.55,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 13.58,
+     "status": 409
+    },
+    {
+     "start_ms": 0.76,
+     "end_ms": 14.45,
+     "status": 409
+    },
+    {
+     "start_ms": 1.26,
+     "end_ms": 14.75,
+     "status": 409
+    },
+    {
+     "start_ms": 2.13,
+     "end_ms": 22.96,
+     "status": 409
+    },
+    {
+     "start_ms": 1.54,
+     "end_ms": 23.34,
+     "status": 409
+    },
+    {
+     "start_ms": 2.36,
+     "end_ms": 23.92,
+     "status": 409
+    },
+    {
+     "start_ms": 0.55,
+     "end_ms": 27.62,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.72,
+     "status": 200
+    },
+    {
+     "start_ms": 0.27,
+     "end_ms": 10.44,
+     "status": 409
+    },
+    {
+     "start_ms": 0.99,
+     "end_ms": 11.02,
+     "status": 409
+    },
+    {
+     "start_ms": 1.65,
+     "end_ms": 14.07,
+     "status": 409
+    },
+    {
+     "start_ms": 0.72,
+     "end_ms": 14.38,
+     "status": 409
+    },
+    {
+     "start_ms": 1.22,
+     "end_ms": 14.99,
+     "status": 409
+    },
+    {
+     "start_ms": 1.87,
+     "end_ms": 30.48,
+     "status": 409
+    },
+    {
+     "start_ms": 1.43,
+     "end_ms": 30.89,
+     "status": 409
+    },
+    {
+     "start_ms": 0.47,
+     "end_ms": 35.36,
+     "status": 409
+    },
+    {
+     "start_ms": 2.09,
+     "end_ms": 35.77,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.35,
+     "status": 200
+    },
+    {
+     "start_ms": 0.34,
+     "end_ms": 10.22,
+     "status": 409
+    },
+    {
+     "start_ms": 1.06,
+     "end_ms": 10.81,
+     "status": 409
+    },
+    {
+     "start_ms": 1.74,
+     "end_ms": 12.63,
+     "status": 409
+    },
+    {
+     "start_ms": 0.84,
+     "end_ms": 13.01,
+     "status": 409
+    },
+    {
+     "start_ms": 1.31,
+     "end_ms": 13.5,
+     "status": 409
+    },
+    {
+     "start_ms": 1.94,
+     "end_ms": 14.12,
+     "status": 409
+    },
+    {
+     "start_ms": 1.55,
+     "end_ms": 22.5,
+     "status": 409
+    },
+    {
+     "start_ms": 0.61,
+     "end_ms": 22.91,
+     "status": 409
+    },
+    {
+     "start_ms": 2.14,
+     "end_ms": 27.47,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.46,
+     "status": 200
+    },
+    {
+     "start_ms": 0.2,
+     "end_ms": 10.39,
+     "status": 409
+    },
+    {
+     "start_ms": 0.84,
+     "end_ms": 10.95,
+     "status": 409
+    },
+    {
+     "start_ms": 1.53,
+     "end_ms": 11.75,
+     "status": 409
+    },
+    {
+     "start_ms": 0.66,
+     "end_ms": 13.52,
+     "status": 409
+    },
+    {
+     "start_ms": 1.08,
+     "end_ms": 13.89,
+     "status": 409
+    },
+    {
+     "start_ms": 1.73,
+     "end_ms": 14.29,
+     "status": 409
+    },
+    {
+     "start_ms": 1.31,
+     "end_ms": 22.71,
+     "status": 409
+    },
+    {
+     "start_ms": 0.43,
+     "end_ms": 23.43,
+     "status": 409
+    },
+    {
+     "start_ms": 1.94,
+     "end_ms": 27.33,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.66,
+     "status": 200
+    },
+    {
+     "start_ms": 0.31,
+     "end_ms": 10.49,
+     "status": 409
+    },
+    {
+     "start_ms": 1.19,
+     "end_ms": 11.04,
+     "status": 409
+    },
+    {
+     "start_ms": 1.85,
+     "end_ms": 12.11,
+     "status": 409
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 13.39,
+     "status": 409
+    },
+    {
+     "start_ms": 1.4,
+     "end_ms": 13.81,
+     "status": 409
+    },
+    {
+     "start_ms": 2.04,
+     "end_ms": 14.15,
+     "status": 409
+    },
+    {
+     "start_ms": 1.64,
+     "end_ms": 23.53,
+     "status": 409
+    },
+    {
+     "start_ms": 0.6,
+     "end_ms": 23.98,
+     "status": 409
+    },
+    {
+     "start_ms": 2.25,
+     "end_ms": 28.03,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 8.9,
+     "status": 200
+    },
+    {
+     "start_ms": 0.35,
+     "end_ms": 9.83,
+     "status": 409
+    },
+    {
+     "start_ms": 1.14,
+     "end_ms": 10.74,
+     "status": 409
+    },
+    {
+     "start_ms": 1.88,
+     "end_ms": 11.14,
+     "status": 409
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 13.86,
+     "status": 409
+    },
+    {
+     "start_ms": 1.38,
+     "end_ms": 14.25,
+     "status": 409
+    },
+    {
+     "start_ms": 2.14,
+     "end_ms": 22.67,
+     "status": 409
+    },
+    {
+     "start_ms": 1.57,
+     "end_ms": 23.15,
+     "status": 409
+    },
+    {
+     "start_ms": 0.65,
+     "end_ms": 23.54,
+     "status": 409
+    },
+    {
+     "start_ms": 2.46,
+     "end_ms": 27.52,
+     "status": 409
+    }
+   ]
+  },
+  {
+   "accepted": 1,
+   "sold": 1,
+   "stock": 0,
+   "requests": [
+    {
+     "start_ms": 0.0,
+     "end_ms": 9.15,
+     "status": 200
+    },
+    {
+     "start_ms": 0.3,
+     "end_ms": 9.86,
+     "status": 409
+    },
+    {
+     "start_ms": 0.91,
+     "end_ms": 10.28,
+     "status": 409
+    },
+    {
+     "start_ms": 1.71,
+     "end_ms": 11.1,
+     "status": 409
+    },
+    {
+     "start_ms": 0.75,
+     "end_ms": 13.06,
+     "status": 409
+    },
+    {
+     "start_ms": 1.13,
+     "end_ms": 13.38,
+     "status": 409
+    },
+    {
+     "start_ms": 1.97,
+     "end_ms": 13.82,
+     "status": 409
+    },
+    {
+     "start_ms": 1.43,
+     "end_ms": 22.67,
+     "status": 409
+    },
+    {
+     "start_ms": 2.23,
+     "end_ms": 23.05,
+     "status": 409
+    },
+    {
+     "start_ms": 0.52,
+     "end_ms": 26.78,
+     "status": 409
+    }
+   ]
+  }
+ ],
+ "verify": [
+  {
+   "finding_id": "",
+   "target_id": "purchase",
+   "invariant": {
+    "kind": "conservation",
+    "table": "items",
+    "column": "stock",
+    "predicate": "items invariant",
+    "check_sql": "SELECT i.id, i.stock, o.sold, i.stock + o.sold AS total\nFROM items i\nCROSS JOIN (SELECT COALESCE(SUM(qty), 0) AS sold FROM orders) o\nWHERE i.id = 1 AND i.stock + o.sold <> 1\n",
+    "params": {},
+    "source": "config",
+    "derivation": "stated verbatim in raceguard.yaml for target 'purchase'",
+    "critic_note": null
+   },
+   "violated": true,
+   "violating_trials": 7,
+   "total_trials": 7,
+   "usable_trials": 7,
+   "reproduction_rate": 1.0,
+   "ci95": [
+    0.6457,
+    1.0
+   ],
+   "amplified": true,
+   "amplify_ms": 25,
+   "sync": "barrier",
+   "concurrency": 2,
+   "mode": "container",
+   "duration_s": 10.128,
+   "trials": [
+    {
+     "index": 0,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.382,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 3.264
+    },
+    {
+     "index": 1,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.329,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.117
+    },
+    {
+     "index": 2,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.546,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.121
+    },
+    {
+     "index": 3,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.371,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.123
+    },
+    {
+     "index": 4,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.407,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.124
+    },
+    {
+     "index": 5,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.315,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.115
+    },
+    {
+     "index": 6,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.409,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.121
+    }
+   ],
+   "notes": [
+    "amplification shim injected via PYTHONPATH",
+    "amplified: a 25ms delay was inserted after the first read of 'items', which proves the window exists but does not measure how often it fires unaided",
+    "The invariant was violated in 7 of 7 usable trials. One violating trial is a proof of the defect; the rate below it (100.0%, 95% CI 64.6% to 100.0%) describes how often it fired under these conditions, not how often it will fire in production."
+   ]
+  },
+  {
+   "finding_id": "",
+   "target_id": "purchase",
+   "invariant": {
+    "kind": "conservation",
+    "table": "items",
+    "column": "stock",
+    "predicate": "items invariant",
+    "check_sql": "SELECT i.id, i.stock, o.sold, i.stock + o.sold AS total\nFROM items i\nCROSS JOIN (SELECT COALESCE(SUM(qty), 0) AS sold FROM orders) o\nWHERE i.id = 1 AND i.stock + o.sold <> 1\n",
+    "params": {},
+    "source": "config",
+    "derivation": "stated verbatim in raceguard.yaml for target 'purchase'",
+    "critic_note": null
+   },
+   "violated": true,
+   "violating_trials": 30,
+   "total_trials": 30,
+   "usable_trials": 30,
+   "reproduction_rate": 1.0,
+   "ci95": [
+    0.8865,
+    1.0
+   ],
+   "amplified": false,
+   "amplify_ms": 0,
+   "sync": "barrier",
+   "concurrency": 2,
+   "mode": "container",
+   "duration_s": 32.255,
+   "trials": [
+    {
+     "index": 0,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.293,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.061
+    },
+    {
+     "index": 1,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 5.96,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.074
+    },
+    {
+     "index": 2,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.33,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 0.774
+    },
+    {
+     "index": 3,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.651,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.035
+    },
+    {
+     "index": 4,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.375,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.064
+    },
+    {
+     "index": 5,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.304,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.075
+    },
+    {
+     "index": 6,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.383,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.07
+    },
+    {
+     "index": 7,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.415,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.054
+    },
+    {
+     "index": 8,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.32,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.052
+    },
+    {
+     "index": 9,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.537,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.068
+    },
+    {
+     "index": 10,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.376,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.062
+    },
+    {
+     "index": 11,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.328,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.075
+    },
+    {
+     "index": 12,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.359,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.067
+    },
+    {
+     "index": 13,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.174,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.027
+    },
+    {
+     "index": 14,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.574,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.054
+    },
+    {
+     "index": 15,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.449,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.065
+    },
+    {
+     "index": 16,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.803,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.067
+    },
+    {
+     "index": 17,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.43,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.059
+    },
+    {
+     "index": 18,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.684,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.061
+    },
+    {
+     "index": 19,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.444,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.067
+    },
+    {
+     "index": 20,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.3,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.067
+    },
+    {
+     "index": 21,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.294,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.064
+    },
+    {
+     "index": 22,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.324,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.081
+    },
+    {
+     "index": 23,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.376,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.061
+    },
+    {
+     "index": 24,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.311,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.063
+    },
+    {
+     "index": 25,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.429,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.069
+    },
+    {
+     "index": 26,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.354,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.071
+    },
+    {
+     "index": 27,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.374,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.062
+    },
+    {
+     "index": 28,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.415,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.056
+    },
+    {
+     "index": 29,
+     "concurrency": 2,
+     "status_codes": [
+      200,
+      200
+     ],
+     "arrival_spread_ms": 0.436,
+     "final_state": {
+      "tables": {
+       "items": [
+        {
+         "id": 1,
+         "sku": "ABC-1",
+         "stock": 0
+        }
+       ],
+       "orders": [
+        {
+         "id": 1,
+         "item_id": 1,
+         "qty": 1
+        },
+        {
+         "id": 2,
+         "item_id": 1,
+         "qty": 1
+        }
+       ]
+      },
+      "violating_rows": [
+       [
+        1,
+        0,
+        2,
+        2
+       ]
+      ]
+     },
+     "violated": true,
+     "error": null,
+     "duration_s": 1.069
+    }
+   ],
+   "notes": [
+    "natural timing: no amplification was applied",
+    "The invariant was violated in 30 of 30 usable trials. One violating trial is a proof of the defect; the rate below it (100.0%, 95% CI 88.6% to 100.0%) describes how often it fired under these conditions, not how often it will fire in production."
+   ]
+  }
+ ],
+ "applied": "applied: the race did not reproduce after the patch and your test suite passed",
+ "ci": {
+  "exit": 1,
+  "stdout": "6 finding(s) in 15 file(s) (0.11s)\n\nshop/routes/coupons.py:30 aggregate_limit [high]\n  route      POST /coupons/redeem\n  handler    shop.routes.coupons:redeem_coupon\n  read       line 30\n  decision   line 38\n  write      line 42\n  tables     coupon_redemptions\n  why        a count across rows is compared against a limit and then another row is\n             added, so no single row carries the decision; the read, the decision, and\n             the write are all in this handler with nothing on the path that prevents a\n             second request entering the gap\n  fix        raceguard fix --finding e0bf8fc563cd\n\nshop/routes/orders.py:24 oversell [high]\n  route      POST /orders\n  handler    shop.routes.orders:create_order\n  read       line 24\n  decision   line 30\n  write      line 33\n  tables     items\n  why        stock is read, compared against a threshold, then written back in the same\n             handler; the read, the decision, and the write are all in this handler with\n             nothing on the path that prevents a second request entering the gap\n  fix        raceguard fix --finding 45c7c4782e8a\n\nshop/routes/signup.py:26 duplicate_insert [high]\n  route      POST /signup\n  handler    shop.routes.signup:signup\n  read       line 26\n  decision   line 30\n  write      line 34\n  tables     users\n  why        the handler checks whether a row exists and inserts one when it does not,\n             with no unique constraint making that pair atomic; the read, the decision,\n             and the write are all in this handler with nothing on the path that\n             prevents a second request entering the gap\n  fix        raceguard fix --finding 19a396a20ade\n\nshop/routes/wallet.py:25 oversell [high]\n  route      POST /wallet/transfer\n  handler    shop.routes.wallet:transfer\n  read       line 25\n  decision   line 30\n  write      line 35\n  tables     accounts\n  why        balance is read, compared against a threshold, then written back in the\n             same handler; the read, the decision, and the write are all in this handler\n             with nothing on the path that prevents a second request entering the gap\n  fix        raceguard fix --finding 4fa89a1ab464\n\nshop/routes/wallet.py:26 lost_update [high]\n  route      POST /wallet/transfer\n  handler    shop.routes.wallet:transfer\n  read       line 26\n  decision   line 27\n  write      line 35\n  tables     accounts\n  why        a value read from the database is written back without anything holding the\n             row in between; the read, the decision, and the write are all in this\n             handler with nothing on the path that prevents a second request entering\n             the gap\n  fix        raceguard fix --finding 956f2bed627a\n\nshop/routes/teams.py:58 aggregate_limit [medium]\n  route      POST /teams/{team_id}/members\n  handler    shop.routes.teams:add_team_member\n  read       line 58\n  decision   line 64\n  write      line 68\n  tables     team_members\n  why        a count across rows is compared against a limit and then another row is\n             added, so no single row carries the decision; part of this window is inside\n             the helper _add_team_member() rather than the handler body, so the link\n             crosses a call boundary\n  fix        raceguard fix --finding 8fd7a658cbe0\n\n\n1 finding(s) gate this build (fail-on threshold met).\n4 finding(s) outside the diff were not gated.\n",
+  "summary": "## RaceGuard\n\nFindings: **5** high, **1** medium in 15 files.\nGating on the 1 changed file(s) only.\n**1 finding(s) gate this build.**\n\n| status | confidence | pattern | route | location |\n|---|---|---|---|---|\n| unchanged | high | `aggregate_limit` | `POST /coupons/redeem` | `shop/routes/coupons.py:30` |\n| gated | high | `oversell` | `POST /orders` | `shop/routes/orders.py:24` |\n| unchanged | high | `duplicate_insert` | `POST /signup` | `shop/routes/signup.py:26` |\n| unchanged | high | `oversell` | `POST /wallet/transfer` | `shop/routes/wallet.py:25` |\n| unchanged | high | `lost_update` | `POST /wallet/transfer` | `shop/routes/wallet.py:26` |\n| unchanged | medium | `aggregate_limit` | `POST /teams/{team_id}/members` | `shop/routes/teams.py:58` |\n\n> A target with no violations was not reproduced under the stated seed, concurrency, mode and amplification. That is bounded evidence, not a proof of correctness."
+ },
+ "agent": {
+  "scan": {
+   "findings": [
+    {
+     "id": "e0bf8fc563cd",
+     "handler": "shop.routes.coupons:redeem_coupon",
+     "route": "POST /coupons/redeem",
+     "pattern": "aggregate_limit",
+     "read_site": {
+      "file": "shop/routes/coupons.py",
+      "start_line": 30,
+      "end_line": 34,
+      "snippet": "used = await session.scalar(\n        select(func.count())\n        .select_from(CouponRedemption)\n        .where(CouponRedemption.coupon_id == coupon.id)\n    )"
+     },
+     "decision_site": {
+      "file": "shop/routes/coupons.py",
+      "start_line": 38,
+      "end_line": 38,
+      "snippet": "if used >= coupon.max_redemptions:"
+     },
+     "write_site": {
+      "file": "shop/routes/coupons.py",
+      "start_line": 42,
+      "end_line": 42,
+      "snippet": "session.add(redemption)"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "high",
+     "explanation": "a count across rows is compared against a limit and then another row is added, so no single row carries the decision; the read, the decision, and the write are all in this handler with nothing on the path that prevents a second request entering the gap",
+     "tables": [
+      "coupon_redemptions"
+     ],
+     "columns": [
+      "coupon_id"
+     ],
+     "is_async": true,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    },
+    {
+     "id": "45c7c4782e8a",
+     "handler": "shop.routes.orders:create_order",
+     "route": "POST /orders",
+     "pattern": "oversell",
+     "read_site": {
+      "file": "shop/routes/orders.py",
+      "start_line": 24,
+      "end_line": 24,
+      "snippet": "item = await session.get(Item, payload.item_id)"
+     },
+     "decision_site": {
+      "file": "shop/routes/orders.py",
+      "start_line": 30,
+      "end_line": 30,
+      "snippet": "if item.stock < payload.qty:"
+     },
+     "write_site": {
+      "file": "shop/routes/orders.py",
+      "start_line": 33,
+      "end_line": 33,
+      "snippet": "item.stock -= payload.qty"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "high",
+     "explanation": "stock is read, compared against a threshold, then written back in the same handler; the read, the decision, and the write are all in this handler with nothing on the path that prevents a second request entering the gap",
+     "tables": [
+      "items"
+     ],
+     "columns": [
+      "stock"
+     ],
+     "is_async": true,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    },
+    {
+     "id": "19a396a20ade",
+     "handler": "shop.routes.signup:signup",
+     "route": "POST /signup",
+     "pattern": "duplicate_insert",
+     "read_site": {
+      "file": "shop/routes/signup.py",
+      "start_line": 26,
+      "end_line": 26,
+      "snippet": "existing = await session.scalar(select(User).where(User.email == payload.email))"
+     },
+     "decision_site": {
+      "file": "shop/routes/signup.py",
+      "start_line": 30,
+      "end_line": 30,
+      "snippet": "if existing is not None:"
+     },
+     "write_site": {
+      "file": "shop/routes/signup.py",
+      "start_line": 34,
+      "end_line": 34,
+      "snippet": "session.add(user)"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "high",
+     "explanation": "the handler checks whether a row exists and inserts one when it does not, with no unique constraint making that pair atomic; the read, the decision, and the write are all in this handler with nothing on the path that prevents a second request entering the gap",
+     "tables": [
+      "users"
+     ],
+     "columns": [
+      "email"
+     ],
+     "is_async": true,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    },
+    {
+     "id": "4fa89a1ab464",
+     "handler": "shop.routes.wallet:transfer",
+     "route": "POST /wallet/transfer",
+     "pattern": "oversell",
+     "read_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 25,
+      "end_line": 25,
+      "snippet": "from_acct = await session.get(Account, payload.from_id)"
+     },
+     "decision_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 30,
+      "end_line": 30,
+      "snippet": "if from_acct.balance < payload.amount:"
+     },
+     "write_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 35,
+      "end_line": 35,
+      "snippet": "from_acct.balance -= payload.amount"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "high",
+     "explanation": "balance is read, compared against a threshold, then written back in the same handler; the read, the decision, and the write are all in this handler with nothing on the path that prevents a second request entering the gap",
+     "tables": [
+      "accounts"
+     ],
+     "columns": [
+      "balance"
+     ],
+     "is_async": true,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    },
+    {
+     "id": "956f2bed627a",
+     "handler": "shop.routes.wallet:transfer",
+     "route": "POST /wallet/transfer",
+     "pattern": "lost_update",
+     "read_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 26,
+      "end_line": 26,
+      "snippet": "to_acct = await session.get(Account, payload.to_id)"
+     },
+     "decision_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 27,
+      "end_line": 27,
+      "snippet": "if from_acct is None or to_acct is None:"
+     },
+     "write_site": {
+      "file": "shop/routes/wallet.py",
+      "start_line": 35,
+      "end_line": 35,
+      "snippet": "from_acct.balance -= payload.amount"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "high",
+     "explanation": "a value read from the database is written back without anything holding the row in between; the read, the decision, and the write are all in this handler with nothing on the path that prevents a second request entering the gap",
+     "tables": [
+      "accounts"
+     ],
+     "columns": [
+      "balance"
+     ],
+     "is_async": true,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    },
+    {
+     "id": "8fd7a658cbe0",
+     "handler": "shop.routes.teams:add_team_member",
+     "route": "POST /teams/{team_id}/members",
+     "pattern": "aggregate_limit",
+     "read_site": {
+      "file": "shop/routes/teams.py",
+      "start_line": 58,
+      "end_line": 60,
+      "snippet": "count = await session.scalar(\n            select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team_id)\n        )"
+     },
+     "decision_site": {
+      "file": "shop/routes/teams.py",
+      "start_line": 64,
+      "end_line": 64,
+      "snippet": "if count >= team.max_members:"
+     },
+     "write_site": {
+      "file": "shop/routes/teams.py",
+      "start_line": 68,
+      "end_line": 68,
+      "snippet": "session.add(member)"
+     },
+     "guard_found": null,
+     "guard_partial": null,
+     "confidence": "medium",
+     "explanation": "a count across rows is compared against a limit and then another row is added, so no single row carries the decision; part of this window is inside the helper _add_team_member() rather than the handler body, so the link crosses a call boundary",
+     "tables": [
+      "team_members"
+     ],
+     "columns": [
+      "team_id"
+     ],
+     "is_async": false,
+     "suppressed": false,
+     "suppression_reason": null,
+     "related_files": [],
+     "origin": null
+    }
+   ],
+   "files_scanned": 15,
+   "duration_s": 0.0229,
+   "summary": "5 high, 1 medium",
+   "root": "examples/shop",
+   "note": "A finding is a static suspicion, not a result. Call verify_handler to find out whether it reproduces, and note that no finding does not mean the code is correct."
+  },
+  "fixes": {
+   "e0bf8fc563cd": {
+    "finding_id": "e0bf8fc563cd",
+    "strategy": "advisory_lock",
+    "diff": "--- a/shop/routes/coupons.py\n+++ b/shop/routes/coupons.py\n@@ -26,6 +26,9 @@\n     coupon = await session.scalar(select(Coupon).where(Coupon.code == payload.code))\n     if coupon is None:\n         raise HTTPException(status_code=404, detail=\"coupon not found\")\n+    await session.execute(\n+        select(func.pg_advisory_xact_lock(func.hashtext(\"coupon_redemptions:coupon_id:\" + str(coupon.id))))\n+    )\n \n     used = await session.scalar(\n         select(func.count())\n",
+    "rationale": "the rule spans multiple rows, so no single row can carry the lock. A transaction scoped advisory lock keyed by the group serialises just this critical section; the _xact_ variant releases on commit, which is what you want behind a connection pool.",
+    "migration": null,
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "the lock key is \"coupon_redemptions:coupon_id:\" + str(coupon.id); any other handler enforcing this same limit must use an identical key or the lock serialises nothing"
+    ]
+   },
+   "45c7c4782e8a": {
+    "finding_id": "45c7c4782e8a",
+    "strategy": "atomic_update",
+    "diff": "--- a/shop/routes/orders.py\n+++ b/shop/routes/orders.py\n@@ -12,6 +12,7 @@\n from shop.db import get_session\n from shop.models import Item, Order\n from shop.schemas import CreateOrderRequest, OrderResponse\n+from sqlalchemy import update\n \n router = APIRouter()\n \n@@ -24,13 +25,19 @@\n     item = await session.get(Item, payload.item_id)\n     if item is None:\n         raise HTTPException(status_code=404, detail=\"item not found\")\n-\n-    # Read-decide-write window: two concurrent requests can both pass this\n-    # check against the same pre-decrement stock value before either commits.\n-    if item.stock < payload.qty:\n+    result = await session.execute(\n+        update(Item)\n+        .where(\n+            Item.id == payload.item_id,\n+            Item.stock >= payload.qty,\n+        )\n+        .values(stock=Item.stock - payload.qty)\n+    )\n+    if result.rowcount == 0:\n         raise HTTPException(status_code=409, detail=\"insufficient stock\")\n-\n-    item.stock -= payload.qty\n+    # The row changed inside the UPDATE above, so the copy read\n+    # earlier is stale; refresh it before building the response.\n+    await session.refresh(item)\n     session.add(Order(item_id=item.id, qty=payload.qty))\n     await session.commit()\n \n",
+    "rationale": "the threshold comparison can move into the WHERE clause, so the database evaluates it under its own row lock in a single statement. rowcount 0 then means the guard rejected the request. This adds no lock, no extra round trip, and nothing for a reviewer to object to, which is why it is preferred whenever it fits.",
+    "migration": null,
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "item was read before the UPDATE and is stale afterwards; a refresh is emitted so the response reports the committed value",
+     "rowcount 0 now carries the rejection: the comparison happens inside the UPDATE, so there is no gap between deciding and writing"
+    ]
+   },
+   "19a396a20ade": {
+    "finding_id": "19a396a20ade",
+    "strategy": "insert_on_conflict",
+    "diff": "--- a/shop/routes/signup.py\n+++ b/shop/routes/signup.py\n@@ -14,6 +14,7 @@\n from shop.db import get_session\n from shop.models import User\n from shop.schemas import SignupRequest, SignupResponse\n+from sqlalchemy.dialects.postgresql import insert\n \n router = APIRouter()\n \n@@ -23,15 +24,17 @@\n     payload: SignupRequest, session: AsyncSession = Depends(get_session)\n ) -> SignupResponse:\n     \"\"\"A user account must be created at most once per email address.\"\"\"\n-    existing = await session.scalar(select(User).where(User.email == payload.email))\n-\n-    # Read-decide-write window: the lookup above can both come back empty\n-    # for two concurrent requests before either insert commits.\n-    if existing is not None:\n+    result = await session.execute(\n+        insert(User)\n+        .values(email=payload.email)\n+        .on_conflict_do_nothing(index_elements=['email'])\n+        .returning(User)\n+    )\n+    user = result.scalar_one_or_none()\n+    if user is None:\n+        # Another request created this row between the lookup and here.\n+        # The constraint, not the lookup, is what makes that safe.\n         raise HTTPException(status_code=409, detail=\"email already registered\")\n-\n-    user = User(email=payload.email)\n-    session.add(user)\n     await session.commit()\n \n     return SignupResponse(id=user.id, email=user.email)\n",
+    "rationale": "this is a create-if-absent flow with no unique constraint, so there is no atomic guard for the code to lean on. The constraint IS the fix and the code change is secondary: the migration must ship with the diff or the code change alone does nothing.",
+    "migration": {
+     "kind": "unique_index",
+     "statement": "-- Required for ON CONFLICT to have anything to conflict against.\n-- CONCURRENTLY avoids taking an exclusive lock on a live table, but it\n-- cannot run inside a transaction; Alembic users need autocommit_block().\nCREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS \"uq_users_email\"\n    ON \"users\" (\"email\");",
+     "alembic": "with op.get_context().autocommit_block():\n    op.create_index(\n        'uq_users_email',\n        'users',\n        ['email'],\n        unique=True,\n        postgresql_concurrently=True,\n        if_not_exists=True,\n    )"
+    },
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "this change does NOTHING without the unique index on User(email); the migration ships with the diff and the code change alone is not a fix"
+    ]
+   },
+   "4fa89a1ab464": {
+    "finding_id": "4fa89a1ab464",
+    "strategy": "atomic_update",
+    "diff": "--- a/shop/routes/wallet.py\n+++ b/shop/routes/wallet.py\n@@ -13,6 +13,7 @@\n from shop.db import get_session\n from shop.models import Account\n from shop.schemas import TransferRequest, TransferResponse\n+from sqlalchemy import update\n \n router = APIRouter()\n \n@@ -26,13 +27,19 @@\n     to_acct = await session.get(Account, payload.to_id)\n     if from_acct is None or to_acct is None:\n         raise HTTPException(status_code=404, detail=\"account not found\")\n-\n-    if from_acct.balance < payload.amount:\n+    result = await session.execute(\n+        update(Account)\n+        .where(\n+            Account.id == payload.from_id,\n+            Account.balance >= payload.amount,\n+        )\n+        .values(balance=Account.balance - payload.amount)\n+    )\n+    if result.rowcount == 0:\n         raise HTTPException(status_code=409, detail=\"insufficient balance\")\n-\n-    # Read-decide-write window on two rows at once: the debit and the credit\n-    # are both computed from values read before this transaction commits.\n-    from_acct.balance -= payload.amount\n+    # The row changed inside the UPDATE above, so the copy read\n+    # earlier is stale; refresh it before building the response.\n+    await session.refresh(from_acct)\n     to_acct.balance += payload.amount\n     await session.commit()\n \n",
+    "rationale": "the threshold comparison can move into the WHERE clause, so the database evaluates it under its own row lock in a single statement. rowcount 0 then means the guard rejected the request. This adds no lock, no extra round trip, and nothing for a reviewer to object to, which is why it is preferred whenever it fits.",
+    "migration": null,
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "from_acct was read before the UPDATE and is stale afterwards; a refresh is emitted so the response reports the committed value",
+     "rowcount 0 now carries the rejection: the comparison happens inside the UPDATE, so there is no gap between deciding and writing"
+    ]
+   },
+   "956f2bed627a": {
+    "finding_id": "956f2bed627a",
+    "strategy": "select_for_update",
+    "diff": "--- a/shop/routes/wallet.py\n+++ b/shop/routes/wallet.py\n@@ -13,6 +13,7 @@\n from shop.db import get_session\n from shop.models import Account\n from shop.schemas import TransferRequest, TransferResponse\n+from sqlalchemy import select\n \n router = APIRouter()\n \n@@ -23,7 +24,13 @@\n ) -> TransferResponse:\n     \"\"\"A transfer must never change the total balance held across the two accounts.\"\"\"\n     from_acct = await session.get(Account, payload.from_id)\n-    to_acct = await session.get(Account, payload.to_id)\n+    to_acct = (\n+        await session.execute(\n+            select(Account)\n+            .where(Account.id == payload.to_id)\n+            .order_by(Account.id).with_for_update()\n+        )\n+    ).scalar_one_or_none()\n     if from_acct is None or to_acct is None:\n         raise HTTPException(status_code=404, detail=\"account not found\")\n \n",
+    "rationale": "value moves between rows and the total must not change, so both rows have to be held for the duration. The generated code locks them in primary key order: locking in inconsistent order across handlers trades a race for a deadlock.",
+    "migration": null,
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "locked rows are ordered by Account.id. Locking in a consistent order in every handler is what keeps this from becoming a deadlock.",
+     "the decision and the write must stay inside this same transaction; the lock is released at COMMIT and protects nothing after it"
+    ]
+   },
+   "8fd7a658cbe0": {
+    "finding_id": "8fd7a658cbe0",
+    "strategy": "advisory_lock",
+    "diff": "",
+    "rationale": "the rule spans multiple rows, so no single row can carry the lock. A transaction scoped advisory lock keyed by the group serialises just this critical section; the _xact_ variant releases on commit, which is what you want behind a connection pool.",
+    "migration": null,
+    "reverified": null,
+    "test_suite_passed": null,
+    "applied": false,
+    "notes": [
+     "could not locate the read to guard; nothing is proposed rather than something approximate",
+     "no textual change was produced; the handler shape did not match what this strategy rewrites, so nothing is proposed rather than something approximate"
+    ]
+   }
+  }
+ }
+}

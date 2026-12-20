@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaceGuard: find, prove and fix race conditions in Python APIs</title>
+<meta name="description" content="RaceGuard finds read-then-write races in FastAPI handlers, proves them with real concurrent requests against PostgreSQL, and writes the patch. Runs in CI and over MCP.">
+<meta name="theme-color" content="#250f0a">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="Ribes-Black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="gantry">
+  <a class="brand" href="#top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10h9M22 10h7M3 22h9M17 4v24"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Page">
+    <a href="#proof">Proof</a>
+    <a href="#races">Use cases</a>
+    <a href="#ci">CI</a>
+    <a href="#mcp">MCP</a>
+  </nav>
+  <a class="button small" href="#access">Get access</a>
+</header>
+
+<main id="main">
+
+<section class="hero" id="top">
+  <svg id="track" aria-hidden="true"></svg>
+  <div class="infield">
+    <h1>One left. <span>Sold twice.</span></h1>
+    <div class="briefing">
+      <p>Ten buyers reach checkout together and two of them get the last item. RaceGuard finds handlers like that in your Python API, proves the race on a real PostgreSQL, and writes the patch.</p>
+      <a class="button" href="#access">Get MCP access</a>
+    </div>
+    <div class="replay">
+      <div class="switch" role="group" aria-label="Replay a recorded round">
+        <button type="button" data-run="before" aria-pressed="true">As written</button>
+        <button type="button" data-run="after" aria-pressed="false">With the patch</button>
+      </div>
+      <p class="clock"><output id="sold">Sold 2 of 1</output> <span id="clock">14.9 ms</span></p>
+      <p class="fine">A recorded round, slowed 150 times. Each lane is one real request, and it reaches the line when its response came back.</p>
+    </div>
+  </div>
+</section>
+
+<section class="proof" id="proof">
+  <h2>It passes review because the bug sits between two lines.</h2>
+  <div class="compare">
+    <article>
+      <h3>As written</h3>
+      <pre class="code" tabindex="0" aria-label="The vulnerable handler"><code><span data-n="24">item = await session.get(Item, payload.item_id)</span>
+<span data-n="30">if item.stock &lt; payload.qty:</span>
+<span data-n="31">    raise HTTPException(status_code=409, detail="insufficient stock")</span>
+<em>Another request reads the same stock here.</em>
+<span data-n="33">item.stock -= payload.qty</span>
+<span data-n="34">session.add(Order(item_id=item.id, qty=payload.qty))</span>
+<span data-n="35">await session.commit()</span></code></pre>
+      <div class="rounds" data-rounds="before"></div>
+      <p class="verdict"><strong data-fill="before">20 of 20</strong> rounds sold the item twice.</p>
+    </article>
+    <article>
+      <h3>With the patch RaceGuard wrote</h3>
+      <pre class="code" tabindex="0" aria-label="The patched handler"><code><span data-n="28">result = await session.execute(</span>
+<span data-n="29">    update(Item)</span>
+<span data-n="30">    .where(</span>
+<span data-n="31">        Item.id == payload.item_id,</span>
+<span data-n="32">        Item.stock &gt;= payload.qty,</span>
+<span data-n="33">    )</span>
+<span data-n="34">    .values(stock=Item.stock - payload.qty)</span>
+<span data-n="35">)</span>
+<span data-n="36">if result.rowcount == 0:</span>
+<span data-n="37">    raise HTTPException(status_code=409, detail="insufficient stock")</span></code></pre>
+      <div class="rounds" data-rounds="after"></div>
+      <p class="verdict"><strong data-fill="after">0 of 20</strong> rounds sold the item twice.</p>
+    </article>
+  </div>
+  <p class="aside">Each column is a round of ten buyers, and each block is a unit sold from a stock of one. Plain HTTP, no delay added. The rate moves a little between recordings: two earlier ones on the same laptop gave 19 of 20 before the patch and 0 of 20 after. <a href="proof.json">Raw recording</a></p>
+
+  <div class="evidence">
+    <a class="sheet" href="report.html"><img src="report.png" width="2200" height="1936" loading="lazy" alt="RaceGuard's HTML report for the purchase target. Verdict: violated, 7 of 7 trials, with the SQL check and each trial's status codes."></a>
+    <div>
+      <h3>A finding is a suspicion. This is the proof.</h3>
+      <p>RaceGuard starts its own PostgreSQL and your app in containers, fires concurrent requests, then asks the database whether the rule still holds.</p>
+      <dl>
+        <div><dt>7 of 7</dt><dd>trials broke the rule with a 25 ms delay holding the gap open. The race exists.</dd></div>
+        <div><dt>30 of 30</dt><dd>broke it with no help at all. It happens on its own.</dd></div>
+      </dl>
+      <p><a href="report.html">Open the full report</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="races" id="races">
+  <div class="cases">
+    <div class="lanes" role="tablist" aria-label="Use cases" aria-orientation="vertical">
+      <button role="tab" id="tab-0" aria-controls="case" aria-selected="true" data-finding="45c7c4782e8a"><b>1</b><span>The last item is sold twice<small>Checkout</small></span></button>
+      <button role="tab" id="tab-1" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="4fa89a1ab464"><b>2</b><span>A balance is spent twice<small>Wallet transfer</small></span></button>
+      <button role="tab" id="tab-2" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="e0bf8fc563cd"><b>3</b><span>A one-use coupon works again<small>Promotions</small></span></button>
+      <button role="tab" id="tab-3" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="19a396a20ade"><b>4</b><span>One email gets two accounts<small>Sign-up</small></span></button>
+      <button role="tab" id="tab-4" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="8fd7a658cbe0"><b>5</b><span>A full team takes one more<small>Seat limits</small></span></button>
+    </div>
+    <h2>Five endpoints in one small shop. Same mistake.</h2>
+    <div class="case" role="tabpanel" id="case" aria-labelledby="tab-0" tabindex="0">
+      <p>Each one reads a row, decides in Python, and writes back. Turn on JavaScript to step through the real findings and patches, or read them in <a href="proof.json">the recording</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="ci" id="ci">
+  <h2>On a pull request, it only blocks what you changed.</h2>
+  <p class="lead">We put the checkout race back in a commit and ran <code>raceguard ci</code> on it. That handler was stopped. Findings that were already there got reported and let through.</p>
+  <ul class="gate" id="gate" aria-label="Result of raceguard ci on the sample shop">
+    <li class="gated"><span>POST /orders</span><b>oversell</b><em>Blocks the build</em></li>
+  </ul>
+  <div class="setup">
+    <div>
+      <h3>Add it to GitHub Actions</h3>
+      <div class="copy"><pre tabindex="0"><code># .github/workflows/raceguard.yml
+name: raceguard
+on: [pull_request]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  raceguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: Yadnyesh8/ReceGuard@main
+        with:
+          fail-on: high
+          comment: true</code></pre></div>
+    </div>
+    <div>
+      <h3>Already have findings?</h3>
+      <p>Run this once instead. It writes the workflow for you and records today's findings as a baseline, so your first build is green and only new races block.</p>
+      <div class="copy"><pre tabindex="0"><code>raceguard adopt</code></pre></div>
+      <p class="exit"><strong>1</strong><span>is the exit code for a blocked build. 0 is clean, 2 is a bad config and 3 is a broken runner, so a Docker failure never looks like a finding.</span></p>
+      <p>GitLab, Buildkite, CircleCI, Jenkins and Azure use the same command. <a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/ci.md">CI guide</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="mcp" id="mcp">
+  <div class="install">
+    <div class="what">
+      <h2>Your agent runs it on your code.</h2>
+    <table class="tools">
+      <caption>What your agent can call</caption>
+      <tbody>
+        <tr><th scope="row">analyze_handler</th><td>Finds the races</td><td>instant</td></tr>
+        <tr><th scope="row">verify_handler</th><td>Proves one on a real database</td><td>about 15 s</td></tr>
+        <tr><th scope="row">suggest_fix</th><td>Returns a diff, writes nothing</td><td>instant</td></tr>
+        <tr><th scope="row">check_hygiene</th><td>Idempotency and rate limits</td><td>instant</td></tr>
+        <tr><th scope="row">get_finding</th><td>Looks up one finding</td><td>instant</td></tr>
+        <tr><th scope="row">list_targets</th><td>Lists what can be proven</td><td>instant</td></tr>
+        <tr><th scope="row">get_run</th><td>Reads an earlier run</td><td>instant</td></tr>
+        <tr><th scope="row">doctor</th><td>Checks your setup</td><td>seconds</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <ol>
+      <li>
+        <h3>Install it</h3>
+        <div class="copy"><pre tabindex="0"><code>pip install "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"</code></pre></div>
+        <p>Python 3.11 to 3.13. Docker is only needed for the proof step.</p>
+      </li>
+      <li>
+        <h3>Connect your editor</h3>
+        <label class="pick">Editor
+          <select id="editor">
+            <option value="claude-code">Claude Code</option>
+            <option value="cursor">Cursor</option>
+            <option value="vscode">VS Code</option>
+            <option value="claude-desktop">Claude Desktop</option>
+          </select>
+        </label>
+        <div class="copy"><pre tabindex="0"><code id="editor-command">raceguard mcp install claude-code --write</code></pre></div>
+        <p>Run it from your project folder. The server can't read outside that folder.</p>
+      </li>
+      <li>
+        <h3>Ask for it</h3>
+        <div class="copy"><pre tabindex="0"><code>Check my handlers for race conditions, prove the worst one, and show me the patch.</code></pre></div>
+        <p>It never edits your files over MCP. You apply a patch with <code>raceguard fix --apply</code>, which tests it again and keeps it only if your own tests pass.</p>
+      </li>
+    </ol>
+  </div>
+  <p class="aside">Works with FastAPI and Starlette, SQLAlchemy 2 and PostgreSQL 14 to 17. Django, Flask, MySQL and MongoDB are not supported yet.</p>
+</section>
+
+<section class="access" id="access">
+  <div class="band" aria-hidden="true"></div>
+  <div class="start">
+    <div class="pitch">
+      <h2>Try it before you install it.</h2>
+      <p>Make an account and your token opens our hosted MCP server. It is loaded with the sample shop from this page, so your agent has real races to find within a minute.</p>
+      <p>It can't see your code, and it doesn't run the proof step. Use the local install for both.</p>
+    </div>
+
+    <div class="bib" id="bib">
+      <div class="paper">
+        <form id="entry">
+          <h3 id="entry-title">Create an account</h3>
+          <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+          <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200" aria-describedby="password-help"></label>
+          <p class="fine" id="password-help">At least 10 characters. There is no password reset yet, so save it.</p>
+          <p class="error" role="alert" id="entry-error"></p>
+          <button class="button dark" id="entry-submit">Create account</button>
+          <button class="link" type="button" id="entry-switch">I already have an account</button>
+        </form>
+        <div id="runner" hidden>
+          <p class="number" id="number">1</p>
+          <p id="email"></p>
+          <button class="link" type="button" id="logout">Sign out</button>
+        </div>
+      </div>
+      <div class="stub">
+        <p id="stub-empty">Your MCP token prints here.</p>
+        <div id="stub-token" hidden>
+          <code id="token"></code>
+          <div class="stub-actions">
+            <button class="button dark small" type="button" id="token-copy">Copy token</button>
+            <button class="link" type="button" id="rotate">Replace token</button>
+          </div>
+          <p class="fine" id="token-note"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="connect">
+      <h3>Connect to the hosted server</h3>
+      <label class="pick">Client
+        <select id="client">
+          <option value="claude">Claude Code</option>
+          <option value="cursor">Cursor</option>
+          <option value="vscode">VS Code</option>
+        </select>
+      </label>
+      <p class="fine" id="client-where"></p>
+      <div class="copy"><pre tabindex="0"><code id="client-config"></code></pre></div>
+      <div id="try" hidden>
+        <button class="button" type="button" id="call">Call it from here</button>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/guards.md">Guards it recognises</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/SECURITY.md">Security</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/LICENSE">Apache-2.0</a></li>
+  </ul>
+</footer>
+</body>
+</html>
