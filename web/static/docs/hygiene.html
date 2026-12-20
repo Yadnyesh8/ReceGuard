@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/hygiene.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hygiene rules | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Hygiene rules.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html" aria-current="page">Hygiene rules</a>
+      <ul><li><a href="#unsafe_idempotency_check">unsafe_idempotency_check</a></li><li><a href="#swallowed_serialization_failure">swallowed_serialization_failure</a></li><li><a href="#missing_rate_limit">missing_rate_limit</a></li><li><a href="#missing_optimistic_concurrency">missing_optimistic_concurrency</a></li><li><a href="#choosing-which-rules-run">Choosing which rules run</a></li></ul>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="hygiene-rules">Hygiene rules</h1>
+<p>These rules look one layer above the SQL, at how a route behaves when a client
+retries, floods it or sends a stale copy. They read the code only. None of them
+is verified by firing requests, so treat each one as a question to answer.</p>
+<p><code>raceguard ci</code> runs them by default and <code>--no-hygiene</code> turns them off. With
+<code>raceguard scan</code>, add <code>--hygiene</code>. The MCP tool is <code>check_hygiene</code>.</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Severity</th>
+<th>Reported when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Rule"><code>unsafe_idempotency_check</code></td>
+<td data-label="Severity">high</td>
+<td data-label="Reported when">the idempotency key is looked up, then stored in a second step</td>
+</tr>
+<tr>
+<td data-label="Rule"><code>swallowed_serialization_failure</code></td>
+<td data-label="Severity">high</td>
+<td data-label="Reported when">error 40001 is caught and the transaction is not re-issued</td>
+</tr>
+<tr>
+<td data-label="Rule"><code>missing_idempotency_key</code></td>
+<td data-label="Severity">medium</td>
+<td data-label="Reported when">a mutating route creates a record and never reads an idempotency key</td>
+</tr>
+<tr>
+<td data-label="Rule"><code>missing_rate_limit</code></td>
+<td data-label="Severity">medium</td>
+<td data-label="Reported when">no limiter is found anywhere in the app</td>
+</tr>
+<tr>
+<td data-label="Rule"><code>missing_optimistic_concurrency</code></td>
+<td data-label="Severity">medium</td>
+<td data-label="Reported when">a <code>PUT</code> or <code>PATCH</code> writes a full body with no freshness check</td>
+</tr>
+<tr>
+<td data-label="Rule"><code>unbounded_retry</code></td>
+<td data-label="Severity">medium</td>
+<td data-label="Reported when">a retry loop has no limit, or no backoff</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="unsafe_idempotency_check">unsafe_idempotency_check</h2>
+<p>This one is a race in its own right. Two replays of the same request both look
+the key up, both miss, and both do the work. Insert the key first, with
+<code>ON CONFLICT DO NOTHING</code>, and only do the work if the insert won.</p>
+<h2 id="swallowed_serialization_failure">swallowed_serialization_failure</h2>
+<p>PostgreSQL aborts one transaction with SQLSTATE 40001 and does not retry it.
+Catching the error and carrying on drops that transaction's writes. Re-issue the
+whole transaction, including the decision.</p>
+<h2 id="missing_rate_limit">missing_rate_limit</h2>
+<p>Reported once for the app, not once per route. A limiter counts if RaceGuard can
+see it: middleware, a dependency, a decorator, or an nginx, Envoy or Traefik
+config in the repository. A limit set somewhere else, such as a CDN, has to be
+<a href="/docs/suppression.html">suppressed</a> or left out of <code>hygiene.rules</code>.</p>
+<p>RaceGuard can write a token bucket limiter for you:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard fix --rule missing_rate_limit           # print it
+raceguard fix --rule missing_rate_limit --apply   # write the file
+</code></pre></div>
+<p>This needs a <code>raceguard.yaml</code>. It is the only hygiene rule with a generated fix.</p>
+<h2 id="missing_optimistic_concurrency">missing_optimistic_concurrency</h2>
+<p>Two people open the same record, both save, and the second save erases the
+first. A version column in the <code>WHERE</code> clause, an <code>If-Match</code> header or an
+<code>updated_at</code> comparison clears it.</p>
+<h2 id="choosing-which-rules-run">Choosing which rules run</h2>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">hygiene:
+  enabled: true
+  rules:
+    - unsafe_idempotency_check
+    - swallowed_serialization_failure
+</code></pre></div>
+</article>
+<p class="turn"><a class="next" href="/docs/suppression.html"><span>Next</span>Suppression</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/hygiene.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

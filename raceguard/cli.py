@@ -173,13 +173,17 @@ def scan(
     ),
     format: str = typer.Option("text", "--format", "-f", help="text | json | sarif | html"),
     min_confidence: str = typer.Option("medium", "--min-confidence", help="high | medium | low"),
-    show_suppressed: bool = typer.Option(False, "--show-suppressed"),
+    show_suppressed: bool = typer.Option(
+        False, "--show-suppressed", help="Also list suppressed findings with their reasons."
+    ),
     hygiene: bool = typer.Option(False, "--hygiene", help="Also run the hygiene rules."),
     fail_on: str = typer.Option("high", "--fail-on", help="Gate: high | medium | low | never"),
-    config: str | None = typer.Option(None, "--config", "-c"),
+    config: str | None = typer.Option(
+        None, "--config", "-c", help="Path to raceguard.yaml; found automatically when unset."
+    ),
     output: str | None = typer.Option(None, "--output", "-o", help="Write to a file."),
-    no_cache: bool = typer.Option(False, "--no-cache"),
-    verbose: bool = typer.Option(False, "--verbose", "-v"),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Parse every file again."),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show debug logging."),
 ) -> None:
     """Static scan for read-modify-write windows. No Docker required."""
     from .scanner import ScanOptions
@@ -287,19 +291,25 @@ def _emit(text: str, output: str | None) -> None:
 @app.command()
 def verify(
     target: list[str] = typer.Option(None, "--target", "-t", help="Target id; repeatable."),
-    trials: int | None = typer.Option(None, "--trials"),
-    concurrency: int | None = typer.Option(None, "--concurrency"),
+    trials: int | None = typer.Option(
+        None, "--trials", help="Trials per phase; overrides the config."
+    ),
+    concurrency: int | None = typer.Option(
+        None, "--concurrency", help="Requests fired at once; overrides the config."
+    ),
     mode: str | None = typer.Option(None, "--mode", help="container | inprocess"),
     no_amplify: bool = typer.Option(False, "--no-amplify", help="Natural timing only."),
-    format: str = typer.Option("text", "--format", "-f"),
-    config: str | None = typer.Option(None, "--config", "-c"),
-    output: str | None = typer.Option(None, "--output", "-o"),
+    format: str = typer.Option("text", "--format", "-f", help="text | json | html"),
+    config: str | None = typer.Option(
+        None, "--config", "-c", help="Path to raceguard.yaml; found automatically when unset."
+    ),
+    output: str | None = typer.Option(None, "--output", "-o", help="Write to a file."),
     allow_external_target: str | None = typer.Option(
         None,
         "--allow-external-target",
         help="Type the host name to confirm firing at something RaceGuard did not create.",
     ),
-    verbose: bool = typer.Option(False, "--verbose", "-v"),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show debug logging."),
 ) -> None:
     """Boot an ephemeral PostgreSQL, fire concurrent requests, check the invariant."""
     from .harness import start_run, verify_two_phase
@@ -390,15 +400,19 @@ _INPROCESS_WARNING = (
 
 @app.command()
 def fix(
-    target: str | None = typer.Option(None, "--target", "-t"),
+    target: str | None = typer.Option(
+        None, "--target", "-t", help="Target id from raceguard.yaml."
+    ),
     finding: str | None = typer.Option(None, "--finding", help="Finding id from a scan."),
     rule: str | None = typer.Option(
         None, "--rule", help="A hygiene rule, e.g. missing_rate_limit."
     ),
     apply: bool = typer.Option(False, "--apply", help="Apply, reverify, and run your tests."),
-    path: str = typer.Option(".", "--path"),
-    config: str | None = typer.Option(None, "--config", "-c"),
-    verbose: bool = typer.Option(False, "--verbose", "-v"),
+    path: str = typer.Option(".", "--path", help="Project root, used without a config."),
+    config: str | None = typer.Option(
+        None, "--config", "-c", help="Path to raceguard.yaml; found automatically when unset."
+    ),
+    verbose: bool = typer.Option(False, "--verbose", "-v", help="Show debug logging."),
 ) -> None:
     """Propose a change. Prints a diff and exits unless --apply is given."""
     from .patch import apply_patch, propose
@@ -799,7 +813,7 @@ def adopt(
 def report(
     run: str = typer.Option("latest", "--run", help="Run id, or 'latest'."),
     format: str = typer.Option("text", "--format", "-f", help="text | html | json"),
-    output: str | None = typer.Option(None, "--output", "-o"),
+    output: str | None = typer.Option(None, "--output", "-o", help="Write to a file."),
 ) -> None:
     """Re-render a stored run."""
     _output_format(format, ("text", "html", "json"))
@@ -912,7 +926,9 @@ def clean(
 
 @app.command()
 def doctor(
-    config: str | None = typer.Option(None, "--config", "-c"),
+    config: str | None = typer.Option(
+        None, "--config", "-c", help="Path to raceguard.yaml; found automatically when unset."
+    ),
 ) -> None:
     """Check Docker, image pull, ports, permissions, and the config."""
     checks: list[tuple[str, bool, str]] = []
@@ -1012,7 +1028,7 @@ def ci(
     budget_seconds: int | None = typer.Option(
         None, "--budget-seconds", help="Wall clock cap for verification."
     ),
-    hygiene: bool = typer.Option(True, "--hygiene/--no-hygiene"),
+    hygiene: bool = typer.Option(True, "--hygiene/--no-hygiene", help="Run the hygiene rules too."),
     sarif: str | None = typer.Option(
         "raceguard.sarif", "--sarif", help="SARIF 2.1.0 output; '' to skip."
     ),
@@ -1021,7 +1037,9 @@ def ci(
         None, "--codequality", help="GitLab Code Quality report path."
     ),
     summary_path: str | None = typer.Option(None, "--summary", help="Markdown summary path."),
-    annotations: bool = typer.Option(True, "--annotations/--no-annotations"),
+    annotations: bool = typer.Option(
+        True, "--annotations/--no-annotations", help="Inline annotations in the CI log."
+    ),
     comment: bool = typer.Option(False, "--comment/--no-comment", help="Sticky PR/MR comment."),
     category: str = typer.Option("raceguard", "--category", help="SARIF category."),
 ) -> None:
@@ -1065,7 +1083,9 @@ app.add_typer(baseline_app, name="baseline")
 @baseline_app.command("write")
 def baseline_write(
     path: str = typer.Argument(".", help="Project root."),
-    output: str = typer.Option(".raceguard/baseline.json", "--output", "-o"),
+    output: str = typer.Option(
+        ".raceguard/baseline.json", "--output", "-o", help="Write to a file."
+    ),
 ) -> None:
     """Record every current finding's fingerprint so the next run does not gate on it."""
     from .ci.baseline import Baseline
@@ -1093,8 +1113,10 @@ def baseline_write(
 @baseline_app.command("check")
 def baseline_check(
     path: str = typer.Argument(".", help="Project root."),
-    baseline: str = typer.Option(".raceguard/baseline.json", "--baseline", "-b"),
-    fail_on: str = typer.Option("high", "--fail-on"),
+    baseline: str = typer.Option(
+        ".raceguard/baseline.json", "--baseline", "-b", help="The baseline file to compare with."
+    ),
+    fail_on: str = typer.Option("high", "--fail-on", help="Gate: high | medium | low | never"),
 ) -> None:
     """Exit 1 on findings above the gate that are not in the baseline; report stale entries."""
     from .ci.baseline import Baseline
@@ -1147,8 +1169,8 @@ app.add_typer(mcp_app, name="mcp")
 @mcp_app.command("serve")
 def mcp_serve(
     transport: str | None = typer.Option(None, "--transport", help="stdio | http"),
-    host: str | None = typer.Option(None, "--host"),
-    port: int | None = typer.Option(None, "--port"),
+    host: str | None = typer.Option(None, "--host", help="HTTP bind address."),
+    port: int | None = typer.Option(None, "--port", help="HTTP port."),
     project_root: str | None = typer.Option(
         None, "--project-root", help="Sandbox root for every path."
     ),
@@ -1186,7 +1208,11 @@ def mcp_serve(
 def mcp_install(
     host: str = typer.Argument(..., help="claude-desktop | claude-code | cursor | vscode"),
     write: bool = typer.Option(False, "--write", help="Write into the host's config file."),
-    project_root: str | None = typer.Option(None, "--project-root"),
+    project_root: str | None = typer.Option(
+        None,
+        "--project-root",
+        help="Project the server may read; the working directory when unset.",
+    ),
 ) -> None:
     """Print (or write) the host configuration that launches this server over stdio."""
     from .mcp.install import install

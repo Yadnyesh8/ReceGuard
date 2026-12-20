@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from examples/shop/README.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The example shop | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: The example shop.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html" aria-current="page">The example shop</a>
+      <ul><li><a href="#the-sixty-second-path">The sixty second path</a></li><li><a href="#what-is-here-and-why-it-is-broken-on-purpose">What is here, and why it is broken on purpose</a></li><li><a href="#running-it-locally">Running it locally</a></li><li><a href="#tests">Tests</a></li></ul>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="shop">shop</h1>
+<p>The reference app for RaceGuard. A small FastAPI + SQLAlchemy 2.x (async) +
+PostgreSQL shop with five real, reproducible race conditions and one
+correctly guarded endpoint that proves the tool does not just flag
+everything that touches a database.</p>
+<h2 id="the-sixty-second-path">The sixty second path</h2>
+<div class="copy"><pre tabindex="0"><code>pip install &quot;.[harness]&quot;      # from the repository root
+cd examples/shop
+pip install -e .
+raceguard scan .
+raceguard verify --target purchase
+</code></pre></div>
+<p>The scan finds the oversell window in <code>shop/routes/orders.py</code> statically, in
+milliseconds. <code>verify</code> boots an ephemeral PostgreSQL, seeds one item with
+<code>stock=1</code>, fires two concurrent purchase requests, and shows you a real
+oversell: two orders accepted against one unit of stock.</p>
+<h2 id="what-is-here-and-why-it-is-broken-on-purpose">What is here, and why it is broken on purpose</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>File</th>
+<th>Invariant</th>
+<th>The bug</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Endpoint"><code>POST /orders</code></td>
+<td data-label="File"><code>shop/routes/orders.py</code></td>
+<td data-label="Invariant"><code>non_negative</code></td>
+<td data-label="The bug">reads <code>items.stock</code>, decides in Python, decrements -- no lock, no atomic expression, no <code>CHECK(stock &gt;= 0)</code></td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>POST /wallet/transfer</code></td>
+<td data-label="File"><code>shop/routes/wallet.py</code></td>
+<td data-label="Invariant"><code>conservation</code></td>
+<td data-label="The bug">reads both balances, decides, writes both -- a lost update can change the accounts' total</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>POST /coupons/redeem</code></td>
+<td data-label="File"><code>shop/routes/coupons.py</code></td>
+<td data-label="Invariant"><code>single_use</code></td>
+<td data-label="The bug">counts prior redemptions, decides, inserts -- no unique index ties a redemption to its coupon</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>POST /signup</code></td>
+<td data-label="File"><code>shop/routes/signup.py</code></td>
+<td data-label="Invariant"><code>duplicate_insert</code></td>
+<td data-label="The bug">looks up by email, decides, inserts -- <code>users.email</code> has no unique index</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>POST /teams/{id}/members</code></td>
+<td data-label="File"><code>shop/routes/teams.py</code></td>
+<td data-label="Invariant"><code>aggregate_limit</code></td>
+<td data-label="The bug">counts members, decides, inserts -- nothing caps rows per team</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>POST /products/{id}/purchase</code></td>
+<td data-label="File"><code>shop/routes/safe.py</code></td>
+<td data-label="Invariant"><code>non_negative</code></td>
+<td data-label="The bug"><strong>correctly guarded</strong>: one atomic <code>UPDATE ... WHERE stock &gt;= qty</code>, decision and write in the same statement</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>shop/routes/teams.py</code> is also the app's one plain <code>def</code> handler (every
+other handler is <code>async def</code>). FastAPI runs <code>def</code> handlers in a bounded
+thread pool instead of on the event loop; see the docstring there and
+implementation plan section 8.2.</p>
+<p>The schema (<code>migrations/versions/0001_initial.py</code>) leaves out exactly the
+constraint that would make each bug impossible -- no <code>CHECK(stock &gt;= 0)</code>,
+no unique index on <code>email</code>, nothing capping <code>team_members</code> per team -- and
+adds one real <code>CHECK</code> constraint on an unrelated column
+(<code>teams.max_members &gt; 0</code>) so schema-reflection invariant derivation has a
+genuine constraint to find.</p>
+<h2 id="running-it-locally">Running it locally</h2>
+<div class="copy"><pre tabindex="0"><code>pip install -e .[dev]
+export DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/shop
+alembic upgrade head
+uvicorn shop.main:app --reload
+</code></pre></div>
+<h2 id="tests">Tests</h2>
+<div class="copy"><pre tabindex="0"><code>pytest -q
+</code></pre></div>
+<p><code>tests/test_smoke.py</code> only checks that the app imports, every route is
+registered, and <code>/health</code> responds -- it needs no database. Reproducing the
+races themselves is what <code>raceguard verify</code> is for.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/cli.html"><span>Next</span>Commands</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/examples/shop/README.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

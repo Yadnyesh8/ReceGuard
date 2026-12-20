@@ -39,8 +39,8 @@ costume of a fix; that is its own hygiene finding,
 
 ## What happens with something unrecognised
 
-If something on the path cannot be identified — a Redis lock, a custom context
-manager, a call into a module that was not imported — the finding drops to
+If something on the path cannot be identified (a Redis lock, a custom context
+manager, a function chosen at runtime) the finding drops to
 **low** confidence and the unresolved symbol is named in the explanation.
 
 RaceGuard never claims a handler is guarded by something it could not identify,

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/ci.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CI | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: CI.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html" aria-current="page">CI</a>
+      <ul><li><a href="#what-gates-a-build">What gates a build</a></li><li><a href="#adopting-on-an-existing-codebase">Adopting on an existing codebase</a></li><li><a href="#github-actions">GitHub Actions</a></li><li><a href="#gitlab-ci">GitLab CI</a></li><li><a href="#everyone-else">Everyone else</a></li><li><a href="#verification-in-ci">Verification in CI</a></li></ul>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="raceguard-in-ci">RaceGuard in CI</h1>
+<p>One command does the work everywhere:</p>
+<div class="copy"><pre tabindex="0"><code>raceguard ci [PATH] [--provider auto|github|gitlab|generic] [--base REF]
+             [--changed-only|--all-files] [--fail-on high|medium|low|never]
+             [--baseline .raceguard/baseline.json]
+             [--verify] [--verify-required] [--budget-seconds N]
+             [--sarif F] [--json F] [--codequality F] [--summary F]
+             [--annotations|--no-annotations] [--comment]
+</code></pre></div>
+<p>It scans, gates, optionally verifies the targets whose handler changed, and
+writes every report before deciding the exit code, so a red build still ships
+its SARIF and its summary.</p>
+<p>Exit codes: <code>0</code> clean, <code>1</code> gated findings or a verified violation, <code>2</code>
+configuration error, <code>3</code> infrastructure error (Docker missing with
+<code>--verify-required</code>, a container that would not start).</p>
+<h2 id="what-gates-a-build">What gates a build</h2>
+<p>A finding fails the build only when all of these hold: its confidence is at or
+above <code>--fail-on</code>, it is not suppressed, its fingerprint is not in the
+baseline, and (on pull requests, by default) its file is in the diff. A
+verification verdict that reproduced a violation always gates.</p>
+<p>Findings outside the diff and findings in the baseline are still reported, as
+notices and in the SARIF, so nothing is hidden; they just do not block.</p>
+<h2 id="adopting-on-an-existing-codebase">Adopting on an existing codebase</h2>
+<div class="copy"><pre tabindex="0"><code>raceguard baseline write            # records every current finding's fingerprint
+git add .raceguard/baseline.json
+raceguard ci --baseline .raceguard/baseline.json
+</code></pre></div>
+<p>The baseline matches on a fingerprint that ignores line numbers, so editing
+code above a handler does not resurrect it. Every run reports stale entries
+(findings that no longer exist) so the file shrinks as debt is paid.
+<code>raceguard baseline check</code> is the same comparison as a standalone gate.</p>
+<h2 id="github-actions">GitHub Actions</h2>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">name: raceguard
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write   # upload-sarif
+  pull-requests: write     # comment: true
+jobs:
+  raceguard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0     # changed-only gating needs the merge base
+      - uses: Yadnyesh8/ReceGuard@main   # or a commit SHA; no release tag yet
+        id: raceguard
+        with:
+          fail-on: high
+          baseline: .raceguard/baseline.json
+          comment: true
+          verify: true               # only targets whose handler changed
+          budget-seconds: 300
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: ${{ steps.raceguard.outputs.sarif }}
+          category: raceguard
+</code></pre></div>
+<p>Inline annotations need no upload permission; they are workflow commands the
+runner renders on the diff. The sticky comment is created once per pull
+request and edited on later pushes. The step summary carries the same
+Markdown. Leave <code>version:</code> empty: it installs a PyPI release, and there is none
+yet. Empty installs the action's own checkout, so the ref you pin is the version
+you run.</p>
+<h2 id="gitlab-ci">GitLab CI</h2>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">include:
+  - remote: https://raw.githubusercontent.com/Yadnyesh8/ReceGuard/main/ci/gitlab/raceguard.gitlab-ci.yml
+variables:
+  RACEGUARD_FAIL_ON: high
+  RACEGUARD_BASELINE: .raceguard/baseline.json
+  RACEGUARD_VERIFY: &quot;true&quot;     # adds the raceguard:verify job with docker:dind
+</code></pre></div>
+<p>The <code>raceguard</code> job publishes <code>gl-code-quality-report.json</code> (inline in the
+merge request widget) and <code>raceguard.sarif</code> (the SAST tab). <code>--comment</code> uses
+<code>GITLAB_TOKEN</code> or falls back to <code>CI_JOB_TOKEN</code>. With <code>RACEGUARD_VERSION</code> empty the
+job installs RaceGuard from this repository's <code>main</code> branch.</p>
+<h2 id="everyone-else">Everyone else</h2>
+<p>The generic provider has no base ref of its own; pass one.</p>
+<div class="copy"><pre tabindex="0"><code># Buildkite
+raceguard ci --base &quot;origin/${BUILDKITE_PULL_REQUEST_BASE_BRANCH:-main}&quot; --sarif raceguard.sarif
+# CircleCI
+raceguard ci --base &quot;origin/${CIRCLE_BRANCH_BASE:-main}&quot;
+# Jenkins (multibranch)
+raceguard ci --base &quot;origin/${CHANGE_TARGET:-main}&quot;
+# Azure Pipelines
+raceguard ci --base &quot;origin/$(System.PullRequest.TargetBranch)&quot;
+</code></pre></div>
+<p>Then upload <code>raceguard.sarif</code>, <code>raceguard.json</code> or the summary as an artifact
+with the host's own step. Without <code>--base</code> the run gates on every file, which
+is right for a nightly job and wrong for a pull request.</p>
+<h2 id="verification-in-ci">Verification in CI</h2>
+<p><code>--verify</code> runs only the targets whose handler file appears in the diff, so a
+pull request that touches one route verifies one route. <code>--budget-seconds</code>
+caps the whole phase; targets that did not fit are listed as skipped, never
+silently dropped. A runner without Docker skips verification with a notice;
+<code>--verify-required</code> makes that exit 3 instead.</p>
+<p><code>verify</code> on every push for every target is the shape that gets a check
+removed from the pipeline. The engine will not do it unless you pass
+<code>--verify --all-files</code> explicitly.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/mcp.html"><span>Next</span>MCP server</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/ci.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/mcp.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP server | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: MCP server.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html" aria-current="page">MCP server</a>
+      <ul><li><a href="#for-an-editor-stdio">For an editor (stdio)</a></li><li><a href="#for-hosting-streamable-http">For hosting (streamable HTTP)</a></li><li><a href="#on-render">On Render</a></li><li><a href="#tools">Tools</a></li><li><a href="#resources-and-prompts">Resources and prompts</a></li><li><a href="#settings">Settings</a></li></ul>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="the-mcp-server">The MCP server</h1>
+<p>RaceGuard speaks MCP so an agent can find a race, prove it, and get a patch
+without leaving the editor. Two transports, one server.</p>
+<h2 id="for-an-editor-stdio">For an editor (stdio)</h2>
+<div class="copy"><pre tabindex="0"><code>pip install &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot;
+raceguard mcp install claude-code --write     # or claude-desktop, cursor, vscode
+</code></pre></div>
+<p><code>install</code> prints the host's config snippet, or writes it with <code>--write</code>,
+using the absolute path of this interpreter's <code>raceguard</code> so the host does not
+depend on PATH. Claude Code users can also run
+<code>claude mcp add raceguard -- $(which raceguard) mcp serve</code>.</p>
+<p>Every path an agent passes is resolved inside the project root (the working
+directory, or <code>RACEGUARD_MCP_ROOT</code>) and anything that escapes, symlinks
+included, is refused with a hint. <code>--allow-any-path</code> lifts that for a local
+session that genuinely spans several checkouts.</p>
+<h2 id="for-hosting-streamable-http">For hosting (streamable HTTP)</h2>
+<div class="copy"><pre tabindex="0"><code>export RACEGUARD_MCP_TOKENS=&quot;s3cret:verify,readonly-token&quot;
+raceguard mcp serve --transport http --host 0.0.0.0 --port 8765 --project-root /srv/app
+</code></pre></div>
+<p>or, scan-only, from a container, which cannot verify because your app's
+dependencies are not in it:</p>
+<div class="copy"><pre tabindex="0"><code>docker build -t raceguard https://github.com/Yadnyesh8/ReceGuard.git
+docker run --rm -p 8765:8765 \
+  -e RACEGUARD_MCP_TRANSPORT=http -e RACEGUARD_MCP_HOST=0.0.0.0 \
+  -e RACEGUARD_MCP_TOKENS=s3cret -e RACEGUARD_MCP_ROOT=/src \
+  -e RACEGUARD_MCP_VERIFY=false -v &quot;$PWD:/src:ro&quot; \
+  raceguard mcp serve
+</code></pre></div>
+<p>The endpoints:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Auth</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Path"><code>POST /mcp</code></td>
+<td data-label="Auth">bearer</td>
+<td data-label="Purpose">the protocol</td>
+</tr>
+<tr>
+<td data-label="Path"><code>GET /healthz</code></td>
+<td data-label="Auth">none</td>
+<td data-label="Purpose">liveness</td>
+</tr>
+<tr>
+<td data-label="Path"><code>GET /readyz</code></td>
+<td data-label="Auth">none</td>
+<td data-label="Purpose">200 when the scanner imports and, if verify is on and <code>RACEGUARD_DATABASE_URL</code> is unset, Docker answers; 503 with reasons otherwise</td>
+</tr>
+<tr>
+<td data-label="Path"><code>GET /metrics</code></td>
+<td data-label="Auth">none</td>
+<td data-label="Purpose">Prometheus text: tool calls by outcome, verify durations, in-flight, budget refusals</td>
+</tr>
+<tr>
+<td data-label="Path"><code>GET /version</code></td>
+<td data-label="Auth">none</td>
+<td data-label="Purpose">tool and SDK versions</td>
+</tr>
+</tbody>
+</table></div>
+<p>The server refuses to start over HTTP with no tokens unless
+<code>--allow-anonymous</code> is set, and refuses anonymous on any non-loopback host
+outright; that flag exists for a reverse proxy that terminates auth on
+<code>127.0.0.1</code>. Tokens are <code>token</code> or <code>token:scope+scope</code>, comma separated,
+compared in constant time, and never logged; the budget is keyed by a hash of
+the token so one client cannot spend another's.</p>
+<p><code>verify_handler</code> runs the project's code, so it needs the <code>verify</code> scope. A
+token without it can use every other tool. In the example above <code>s3cret</code> can
+verify and <code>readonly-token</code> cannot. Scopes do not apply over stdio or to
+<code>--allow-anonymous</code>, where the proxy decides who gets in.</p>
+<p><strong>DNS rebinding protection and the Host header.</strong> On a loopback bind the
+protection is on and strict, because that is the case the attack targets: a
+malicious page resolving a name to <code>127.0.0.1</code> to reach a server only you can
+reach. On a wildcard bind (<code>0.0.0.0</code>, the container case) it cannot work
+unattended, because the bind address is never the Host a client sends and a
+published port differs from the internal one (<code>:8765</code> inside, <code>:18810</code>
+outside). Enforcing it there rejects every real request, so it is disabled
+with a warning and bearer auth carries the security. Set
+<code>RACEGUARD_MCP_ALLOWED_HOSTS=mcp.example.com</code> (comma separated, <code>:*</code> wildcards
+allowed) to turn enforcement back on once you know the external name.</p>
+<p><code>SIGTERM</code> closes the budget, drains in-flight verifications for up to
+<code>RACEGUARD_MCP_SHUTDOWN_GRACE</code> seconds (default 30) so their containers are
+torn down, and exits.</p>
+<h2 id="on-render">On Render</h2>
+<p>Render's free web service has no Docker daemon, so <code>verify_handler</code> stays off
+and the service is a scanner for the shop example, which
+<code>deploy/render/Dockerfile</code> builds into the image. It needs no card or GitHub
+link. In the Render dashboard, create a web service and choose:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Field">Source</td>
+<td data-label="Value">Public Git Repository, <code>https://github.com/Yadnyesh8/ReceGuard</code></td>
+</tr>
+<tr>
+<td data-label="Field">Branch</td>
+<td data-label="Value">the branch to serve</td>
+</tr>
+<tr>
+<td data-label="Field">Language</td>
+<td data-label="Value">Docker</td>
+</tr>
+<tr>
+<td data-label="Field">Dockerfile Path</td>
+<td data-label="Value"><code>deploy/render/Dockerfile</code></td>
+</tr>
+<tr>
+<td data-label="Field">Instance Type</td>
+<td data-label="Value">Free</td>
+</tr>
+<tr>
+<td data-label="Field">Health Check Path</td>
+<td data-label="Value"><code>/healthz</code></td>
+</tr>
+<tr>
+<td data-label="Field">Environment</td>
+<td data-label="Value"><code>RACEGUARD_MCP_TOKENS</code> set to a long random token</td>
+</tr>
+</tbody>
+</table></div>
+<p>The server listens on the <code>PORT</code> Render assigns. Clients connect to the service
+URL with <code>/mcp</code> on the end:</p>
+<div class="copy"><pre tabindex="0"><code>claude mcp add --transport http raceguard https://SERVICE.onrender.com/mcp \
+  --header &quot;Authorization: Bearer YOUR-TOKEN&quot;
+</code></pre></div>
+<p>A public repository URL does not auto-deploy, so redeploy by hand to pick up new
+commits. Free services sleep after 15 minutes without traffic and take about a
+minute to wake, so the first call after a quiet spell may time out and need a
+retry.</p>
+<h2 id="tools">Tools</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Cost</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Tool"><code>analyze_handler(path)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">static findings; suspicions, not results</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>check_hygiene(path)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">idempotency, rate limit, optimistic concurrency rules</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>list_targets(config_path?)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">the ids <code>verify_handler</code> takes</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>get_finding(finding_id, path)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">one finding by id</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>suggest_fix(finding_id, path)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">unapplied diff plus rationale; never writes</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>get_run(run_id, path)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">a recorded CLI run's artifacts</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>doctor()</code></td>
+<td data-label="Cost">seconds</td>
+<td data-label="Notes">can this server scan and verify</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>verify_handler(target_id, trials?, config_path?)</code></td>
+<td data-label="Cost">about 15 s</td>
+<td data-label="Notes">boots PostgreSQL; budgeted</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every description opens with the cost, because that line is what the model
+reads when deciding whether to call it. <code>verify_handler</code> is capped per client
+in a rolling window (<code>RACEGUARD_MCP_SESSION_CAP</code>, 20, over
+<code>RACEGUARD_MCP_SESSION_WINDOW</code>, one day) and per target per hour
+(<code>RACEGUARD_MCP_TARGET_CAP</code>, 6), and only <code>RACEGUARD_MCP_MAX_VERIFIES</code> (1) run
+at once server-wide. Exceeding any of these returns a structured refusal with
+a retry hint; nothing queues invisibly. Tool annotations mark everything but
+<code>verify_handler</code> read-only so a host can skip its confirmation prompt.</p>
+<p>There is no <code>apply_fix</code> tool. A patch is applied by <code>raceguard fix --apply</code>
+from a terminal, which reverifies and runs your tests before keeping it.</p>
+<h2 id="resources-and-prompts">Resources and prompts</h2>
+<ul>
+<li><code>raceguard://config</code>: the resolved config, secrets redacted.</li>
+<li><code>raceguard://runs/{run_id}</code>, <code>raceguard://findings/{finding_id}</code>.</li>
+<li><code>raceguard://docs/{name}</code>: this documentation, so an agent can quote the
+wording of the reproduction-rate asymmetry instead of paraphrasing it into a
+claim the tool never made.</li>
+<li>Prompts <code>triage_finding(finding_id)</code> and <code>explain_verdict(target_id)</code>, which
+carry the bound with them: &quot;not reproduced&quot; is evidence under stated
+conditions, never &quot;safe&quot;.</li>
+</ul>
+<h2 id="settings">Settings</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Env</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_TRANSPORT</code></td>
+<td data-label="Default"><code>stdio</code></td>
+<td data-label="Meaning"><code>stdio</code> or <code>http</code></td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_HOST</code>, <code>_PORT</code></td>
+<td data-label="Default"><code>127.0.0.1</code>, <code>PORT</code> or <code>8765</code></td>
+<td data-label="Meaning">HTTP bind</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_ROOT</code></td>
+<td data-label="Default">cwd</td>
+<td data-label="Meaning">sandbox root</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_ALLOW_ANY_PATH</code></td>
+<td data-label="Default"><code>false</code></td>
+<td data-label="Meaning">disable the sandbox (stdio only)</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_TOKENS</code></td>
+<td data-label="Default">empty</td>
+<td data-label="Meaning">bearer tokens; <code>:verify</code> allows <code>verify_handler</code></td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_ALLOW_ANONYMOUS</code></td>
+<td data-label="Default"><code>false</code></td>
+<td data-label="Meaning">HTTP without tokens, loopback only</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_ALLOWED_HOSTS</code></td>
+<td data-label="Default">bind host</td>
+<td data-label="Meaning">DNS rebinding allowlist</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_SESSION_CAP</code>, <code>_TARGET_CAP</code>, <code>_MAX_VERIFIES</code></td>
+<td data-label="Default">20, 6, 1</td>
+<td data-label="Meaning">budgets</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_SESSION_WINDOW</code></td>
+<td data-label="Default">86400</td>
+<td data-label="Meaning">seconds the per-client cap covers</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_TRIALS</code></td>
+<td data-label="Default">10</td>
+<td data-label="Meaning">default <code>verify_handler</code> trials</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_VERIFY</code></td>
+<td data-label="Default"><code>true</code></td>
+<td data-label="Meaning">disable verification entirely</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_DATABASE_URL</code></td>
+<td data-label="Default">unset</td>
+<td data-label="Meaning">use this PostgreSQL instead of a Docker container; remote hosts are refused</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_METRICS</code></td>
+<td data-label="Default"><code>true</code></td>
+<td data-label="Meaning">serve <code>/metrics</code></td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_LOG_FORMAT</code></td>
+<td data-label="Default">text (json over HTTP)</td>
+<td data-label="Meaning">stderr log shape</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_SHUTDOWN_GRACE</code></td>
+<td data-label="Default">30</td>
+<td data-label="Meaning">drain seconds on SIGTERM</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>raceguard.mcp_server</code> remains as a shim for hosts configured against the old
+module path.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/guards.html"><span>Next</span>Recognised guards</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/mcp.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

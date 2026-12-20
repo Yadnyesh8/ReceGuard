@@ -1,9 +1,6 @@
 # RaceGuard
 
 [![CI](https://github.com/Yadnyesh8/ReceGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/Yadnyesh8/ReceGuard/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/raceguard-cli.svg)](https://pypi.org/project/raceguard-cli/)
-[![Python](https://img.shields.io/pypi/pyversions/raceguard-cli.svg)](https://pypi.org/project/raceguard-cli/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 RaceGuard finds, proves, and repairs atomicity violations in backend HTTP
 handlers that read shared database state, decide on it, and write it back
@@ -43,14 +40,16 @@ report output.
 ## Sixty seconds
 
 ```bash
-pip install "raceguard-cli[harness]"
+git clone https://github.com/Yadnyesh8/ReceGuard
+cd ReceGuard
+pip install ".[harness]"
 
 cd examples/shop
-pip install -e .                      # the app under test: its migrations run on your machine
+pip install -e .                      # the app under test; its migrations run here
 raceguard scan .                      # static, no Docker, milliseconds
 raceguard fix                         # a diff per finding, writes nothing, needs no config
-raceguard verify --target purchase    # boots PostgreSQL, fires real requests
-raceguard fix --target purchase       # prints a diff, writes nothing
+raceguard verify --target purchase    # boots PostgreSQL, fires real requests (needs Docker)
+raceguard fix --target purchase       # prints that target's diff, writes nothing
 ```
 
 The reference app sells one item to two concurrent buyers. Both are accepted,
@@ -62,9 +61,9 @@ exactly one buyer wins every time.
 
 [![RaceGuard system design](assets/architecture.png)](assets/architecture.html)
 
-The CLI, the CI engine and the MCP server all call the same pipeline.
-[assets/architecture.html](assets/architecture.html) is the interactive version;
-download it and open it in a browser.
+The CLI, the CI engine and the MCP server all call the same pipeline. There is an
+[interactive diagram](assets/architecture.html) of it: download the file and open
+it in a browser.
 
 The scanner parses each handler with libcst and reports a finding when it sees
 a read, a decision and a write with no guard between them. This step needs no
@@ -86,16 +85,22 @@ and runs your test command. It keeps the change only if both pass.
 
 ## Installing
 
+There is no release on PyPI yet, so install from the repository. Python 3.11 or
+later.
+
 ```bash
-pip install raceguard-cli             # scan and the hygiene rules
-pip install "raceguard-cli[harness]"  # + dynamic verification (needs Docker)
-pip install "raceguard-cli[mcp]"      # + the MCP server
+# scan, fix and the hygiene rules
+pip install "raceguard-cli @ git+https://github.com/Yadnyesh8/ReceGuard"
+
+# the above, plus verification (needs Docker) and the MCP server
+pip install "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"
 ```
 
-Or without installing Python tooling at all:
+To scan without installing any Python tooling, build the image once:
 
 ```bash
-docker run --rm -v "$PWD:/src:ro" -w /src ghcr.io/yadnyesh8/receguard scan .
+docker build -t raceguard https://github.com/Yadnyesh8/ReceGuard.git
+docker run --rm -v "$PWD:/src:ro" -w /src raceguard scan .
 ```
 
 The image runs `scan`, `ci` without `--verify`, and a scan-only MCP server.
@@ -117,7 +122,7 @@ below is what it sets up, for when you want to do it by hand.
 ### In CI
 
 ```yaml
-- uses: Yadnyesh8/ReceGuard@v1
+- uses: Yadnyesh8/ReceGuard@main   # or a commit SHA; there is no release tag yet
   with:
     path: .
     fail-on: high
@@ -155,7 +160,7 @@ else is in [docs/mcp.md](docs/mcp.md).
 ```yaml
 repos:
   - repo: https://github.com/Yadnyesh8/ReceGuard
-    rev: v0.1.0
+    rev: <commit SHA>   # there is no release tag yet
     hooks:
       - id: raceguard
 ```
@@ -163,6 +168,24 @@ repos:
 Scan only, staged files only, high confidence only, no Docker. The verify step
 never belongs in a pre-commit hook: a thirty second wait on commit gets the
 hook removed, and a hook that has been removed protects nothing.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `scan` | finds the windows; no Docker |
+| `verify` | proves one against a real PostgreSQL |
+| `fix` | prints the patch; `--apply` applies it, reverifies and runs your tests |
+| `init` | writes `raceguard.yaml` from a scan |
+| `adopt` | sets up the baseline and the CI workflow |
+| `ci` | scans, gates and writes every report a CI host reads |
+| `baseline` | records or checks accepted findings |
+| `mcp` | runs the MCP server, or installs it in an editor |
+| `report` | prints a stored run again, as text, HTML or JSON |
+| `doctor` | checks Docker, the image, the config and the imports |
+| `clean` | removes containers a killed run left behind |
+
+Every option is in the [command reference](docs/cli.md).
 
 ## What is in scope for v1
 
@@ -215,6 +238,12 @@ SERIALIZABLE **without a retry wrapper is a partial guard, not a guard.** It
 converts silent data corruption into user-visible 500s, which is better but not
 correct, so it is reported at reduced confidence rather than cleared.
 
+## Hygiene rules
+
+`raceguard ci` also checks one layer above the SQL: idempotency keys, rate
+limits, stale writes and retry loops. With `scan`, add `--hygiene`. The six rules
+are in [docs/hygiene.md](docs/hygiene.md).
+
 ## Two numbers, never merged
 
 Every target is verified twice:
@@ -264,17 +293,21 @@ make gates     # just the scanner recall and false positive numbers
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules that are enforced by
 tests rather than by review.
 
+The website is in `web/`. `python web/server.py` runs it at
+http://127.0.0.1:8000, and `python web/build_docs.py` rebuilds its documentation
+pages from this README and `docs/`.
+
 ## Documentation
 
+* [Command reference](docs/cli.md)
 * [Configuration reference](docs/configuration.md)
+* [RaceGuard in CI](docs/ci.md)
+* [The MCP server](docs/mcp.md)
 * [What reproduction rate does and does not mean](docs/reproduction-rate.md)
 * [The recognised guard list](docs/guards.md)
+* [Hygiene rules](docs/hygiene.md)
 * [Suppression](docs/suppression.md)
 * [The remediation catalogue](docs/remediation.md)
 * [Security and the sandbox](docs/security.md)
 * [Security policy and threat model](SECURITY.md)
 * [Changelog](CHANGELOG.md)
-
-## Licence
-
-Apache-2.0.

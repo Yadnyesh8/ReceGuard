@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/reproduction-rate.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproduction rate | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Reproduction rate.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html" aria-current="page">Reproduction rate</a>
+      <ul><li><a href="#the-definition">The definition</a></li><li><a href="#the-asymmetry">The asymmetry</a></li><li><a href="#amplified-is-not-natural">Amplified is not natural</a></li><li><a href="#what-the-rate-is-not">What the rate is not</a></li><li><a href="#flake-control">Flake control</a></li></ul>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="what-reproduction-rate-does-and-does-not-mean">What reproduction rate does and does not mean</h1>
+<p>This is the page to read before quoting a number from RaceGuard anywhere.</p>
+<h2 id="the-definition">The definition</h2>
+<div class="copy"><pre tabindex="0"><code>reproduction_rate = violating_trials / usable_trials
+</code></pre></div>
+<p>A trial is <strong>usable</strong> when at least one request returned a non-5xx status. A
+trial where every request 5xx'd is excluded from the denominator and noted,
+because an invariant that held because the application crashed is not a pass.</p>
+<p>Every rate is printed with a Wilson score interval at 95%. The interval is
+<strong>reported, never asserted on</strong>: a gate that fails when a confidence bound
+moves is a gate that fails randomly.</p>
+<h2 id="the-asymmetry">The asymmetry</h2>
+<p>The two directions are not symmetric and the report says so in these words:</p>
+<ul>
+<li><strong>One violating trial out of any number is a proof of the defect.</strong> The
+interleaving happened. It is real. The rate beside it describes how often it
+fired under these conditions, not how likely it is in production.</li>
+<li><strong>Zero violating trials out of T is evidence bounded by T</strong>, the seed, the
+concurrency, the boot mode, and the amplification setting. It is not a proof
+of safety.</li>
+</ul>
+<p>This is why 0 of 20 renders as an interval from 0% to 16.1% rather than as
+zero. The normal approximation gives (0.0, 0.0), which reads as certainty, and
+that is the overclaim this project exists not to make.</p>
+<h2 id="amplified-is-not-natural">Amplified is not natural</h2>
+<p>Two phases run per target and both are reported.</p>
+<p><strong>Amplified</strong> inserts a deterministic delay after the first read of the table
+under test. A 100% amplified rate means the window exists and can be entered.
+It does <strong>not</strong> mean the bug fires on every production request.</p>
+<p><strong>Natural</strong> runs with no help. This is the number closest to an operational
+probability, and it is still not one: it was measured against a local container
+with a seed chosen to make the collision as likely as possible.</p>
+<p>Never quote a single blended figure. There isn't one.</p>
+<h2 id="what-the-rate-is-not">What the rate is not</h2>
+<ul>
+<li>It is <strong>not a probability of production impact.</strong> Production has different
+latency, different connection pooling, different worker counts, and real
+traffic that does not arrive in a synchronised burst.</li>
+<li>It is <strong>not comparable across seeds.</strong> <code>stock = 1</code> with concurrency 2 and
+<code>stock = 100</code> with concurrency 50 measure different things.</li>
+<li>It is <strong>not comparable across boot modes.</strong> <code>inprocess</code> cannot reproduce
+races that depend on more than one process, so a 0% there is much weaker
+evidence than a 0% in <code>container</code> mode.</li>
+<li>It is <strong>not stable enough to gate on.</strong> Gate on <code>violated</code>, which is a
+boolean and a proof, not on a rate crossing a threshold.</li>
+</ul>
+<h2 id="flake-control">Flake control</h2>
+<p>The nightly corpus job records the rate per fixture over time. A fixture whose
+rate drifts with no code change is a <strong>harness bug</strong>, not a finding, and it
+should be visible as a trend rather than as a surprise the week before a
+deadline.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/security.html"><span>Next</span>Sandbox and limits</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/reproduction-rate.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

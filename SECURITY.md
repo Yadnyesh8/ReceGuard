@@ -9,9 +9,7 @@ reports accordingly.
 **Do not open a public issue.** Use GitHub's private vulnerability reporting
 (Security → Report a vulnerability) on this repository.
 
-Please include the version, the command you ran, and a minimal reproduction. If
-you cannot use GitHub advisories, the maintainers' contact address is in
-`pyproject.toml`.
+Please include the version, the command you ran, and a minimal reproduction.
 
 We will acknowledge within 3 working days and aim to ship a fix or a documented
 mitigation within 30 days for anything rated high or critical.
@@ -20,9 +18,10 @@ mitigation within 30 days for anything rated high or critical.
 
 | Version | Supported |
 |---|---|
-| 0.1.x | yes |
+| `main` (0.1.x) | yes |
 
-Pre-1.0, only the latest minor line receives fixes.
+There is no published release yet, so fixes land on `main`. Pre-1.0, only the
+latest minor line receives them.
 
 ## Threat model
 

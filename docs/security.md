@@ -10,7 +10,9 @@ The application under test runs with:
 * no capabilities (`--cap-drop ALL`, `--security-opt no-new-privileges`),
 * a read-only root filesystem with a small writable tmpfs,
 * memory and CPU quotas,
-* the source directory mounted read-only,
+* no mount of your source: the app runs from the image built from its
+  Dockerfile, and only a generated timing shim is mounted, read-only,
+* a port published on loopback only,
 * a wall-clock kill,
 * a label `raceguard.run=<id>` so cleanup is a label filter rather than a name
   guess.
@@ -23,9 +25,12 @@ is what makes the editor loop usable, and it cannot reproduce races that depend
 on more than one process.
 
 The warning is printed **once per run**, not buried here. Anyone running
-RaceGuard against a repository they do not control should use container mode,
-and the MCP server defaults to container mode when it detects it is running
-outside the user's own project directory.
+RaceGuard against a repository they do not control should use container mode.
+
+**The MCP server always verifies in `inprocess` mode**, whatever
+`raceguard.yaml` says, so `verify_handler` runs the project's code as the user
+running the server. Over HTTP it needs a token with the `verify` scope. Pass
+`--no-verify` to turn it off when the project is not yours.
 
 ## The governor is not optional
 
@@ -64,4 +69,4 @@ A tool that people run with Docker access is a tool worth attacking.
 
 ## Reporting a vulnerability
 
-Open a private security advisory on the repository rather than a public issue.
+See the [security policy](../SECURITY.md). Do not open a public issue.

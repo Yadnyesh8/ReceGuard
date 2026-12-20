@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from README.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get started | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Get started.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/" aria-current="page">Get started</a>
+      <ul><li><a href="#the-promise-and-its-limits">The promise, and its limits</a></li><li><a href="#sixty-seconds">Sixty seconds</a></li><li><a href="#how-it-works">How it works</a></li><li><a href="#installing">Installing</a></li><li><a href="#commands">Commands</a></li><li><a href="#what-is-in-scope-for-v1">What is in scope for v1</a></li><li><a href="#the-five-patterns">The five patterns</a></li><li><a href="#recognised-guards">Recognised guards</a></li><li><a href="#hygiene-rules">Hygiene rules</a></li><li><a href="#two-numbers-never-merged">Two numbers, never merged</a></li><li><a href="#raceguard-governs-itself">RaceGuard governs itself</a></li><li><a href="#exit-codes">Exit codes</a></li><li><a href="#development">Development</a></li></ul>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="raceguard">Get started</h1>
+<p>RaceGuard finds, proves, and repairs atomicity violations in backend HTTP
+handlers that read shared database state, decide on it, and write it back
+without holding anything that prevents a concurrent request slipping into the
+gap.</p>
+<div class="copy"><pre tabindex="0"><code>T1: SELECT stock FROM items WHERE id = 1;   -- reads 1
+T2: SELECT stock FROM items WHERE id = 1;   -- also reads 1
+T1: (stock &gt;= qty) -&gt; true
+T2: (stock &gt;= qty) -&gt; true
+T1: UPDATE items SET stock = 0 WHERE id = 1;
+T2: UPDATE items SET stock = 0 WHERE id = 1;
+</code></pre></div>
+<p>Nothing there is a syntax error, a type error, or a lint violation. The defect
+is the interval between the read and the write, and that interval is invisible
+to any tool that evaluates one request at a time.</p>
+<h2 id="the-promise-and-its-limits">The promise, and its limits</h2>
+<p>RaceGuard says one of three things about a target, and never anything stronger:</p>
+<ol>
+<li>This handler contains a read-decide-write window with no guard on the path,
+at stated confidence.</li>
+<li>Under N concurrent requests with this seed, the stated invariant was
+violated in K of T trials.</li>
+<li>This patch removes the window, and after applying it the invariant held in
+T of T trials and your own test suite still passed.</li>
+</ol>
+<p><strong>It never says &quot;safe&quot;, &quot;secure&quot;, or &quot;verified.&quot;</strong> One violating trial is a
+proof of the defect. Zero violating trials is evidence bounded by the trial
+count, the seed, the concurrency, the boot mode and the amplification setting.
+There is a test in this repository asserting that the word never appears in
+report output.</p>
+<h2 id="sixty-seconds">Sixty seconds</h2>
+<div class="copy"><pre tabindex="0"><code class="language-bash">git clone https://github.com/Yadnyesh8/ReceGuard
+cd ReceGuard
+pip install &quot;.[harness]&quot;
+
+cd examples/shop
+pip install -e .                      # the app under test; its migrations run here
+raceguard scan .                      # static, no Docker, milliseconds
+raceguard fix                         # a diff per finding, writes nothing, needs no config
+raceguard verify --target purchase    # boots PostgreSQL, fires real requests (needs Docker)
+raceguard fix --target purchase       # prints that target's diff, writes nothing
+</code></pre></div>
+<p>The reference app sells one item to two concurrent buyers. Both are accepted,
+both orders are recorded, and stock ends at zero: two units sold from a stock
+of one. The generated patch moves the comparison into the <code>UPDATE</code>, after which
+exactly one buyer wins every time.</p>
+<h2 id="how-it-works">How it works</h2>
+<p>The CLI, the CI engine and the MCP server all call the same pipeline. There is an
+<a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/assets/architecture.html">interactive diagram</a> of it: download the file and open
+it in a browser.</p>
+<p>The scanner parses each handler with libcst and reports a finding when it sees
+a read, a decision and a write with no guard between them. This step needs no
+Docker and no database.</p>
+<p>The invariant synthesizer turns a finding into SQL that returns rows only when
+the invariant is broken. It tries your <code>raceguard.yaml</code> first, then a spec
+sentence, then the reflected schema. A model is optional. It can read the spec
+sentence, but whatever it proposes goes through the same four-step mechanical
+gate as everything else.</p>
+<p>The harness then runs the trials under the governor's limits. Each trial creates
+a database, seeds it, fires concurrent requests at your app, runs the check SQL
+and drops the database. The verdict goes to the report renderers.</p>
+<p><code>raceguard fix</code> prints a diff from the patch engine and writes nothing. With
+<code>--apply</code>, RaceGuard applies the diff, runs the migration, reverifies the target
+and runs your test command. It keeps the change only if both pass.</p>
+<h2 id="installing">Installing</h2>
+<p>There is no release on PyPI yet, so install from the repository. Python 3.11 or
+later.</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash"># scan, fix and the hygiene rules
+pip install &quot;raceguard-cli @ git+https://github.com/Yadnyesh8/ReceGuard&quot;
+
+# the above, plus verification (needs Docker) and the MCP server
+pip install &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot;
+</code></pre></div>
+<p>To scan without installing any Python tooling, build the image once:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">docker build -t raceguard https://github.com/Yadnyesh8/ReceGuard.git
+docker run --rm -v &quot;$PWD:/src:ro&quot; -w /src raceguard scan .
+</code></pre></div>
+<p>The image runs <code>scan</code>, <code>ci</code> without <code>--verify</code>, and a scan-only MCP server.
+<code>verify</code> is not supported from inside it: the migrate command needs your app's
+own tools, which are not in the image. Install with the <code>harness</code> extra instead.</p>
+<h3 id="in-one-command">In one command</h3>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard adopt
+</code></pre></div>
+<p>Scans, records today's findings in <code>.raceguard/baseline.json</code> so the first
+build is green and only new windows block, writes
+<code>.github/workflows/raceguard.yml</code> (or prints the GitLab include), and prints
+the pre-commit snippet. It creates files and never overwrites one. Everything
+below is what it sets up, for when you want to do it by hand.</p>
+<h3 id="in-ci">In CI</h3>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">- uses: Yadnyesh8/ReceGuard@main   # or a commit SHA; there is no release tag yet
+  with:
+    path: .
+    fail-on: high
+    verify: false          # true also verifies targets whose handler changed
+- uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: raceguard.sarif
+</code></pre></div>
+<p>Any other CI system calls the same engine directly:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard ci --base origin/main --sarif raceguard.sarif   # exit 1 on gated findings
+</code></pre></div>
+<p>GitLab users include <code>ci/gitlab/raceguard.gitlab-ci.yml</code>. Adopting on a
+codebase with existing findings: <code>raceguard baseline write</code>, commit the file,
+pass <code>--baseline</code>. See <a href="/docs/ci.html">docs/ci.md</a>.</p>
+<h3 id="as-an-mcp-server">As an MCP server</h3>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard mcp install claude-code --write      # also: claude-desktop, cursor, vscode
+raceguard mcp serve --transport http --port 8765   # hosted, with RACEGUARD_MCP_TOKENS
+</code></pre></div>
+<p>Every path is sandboxed to the project root, verification is budgeted per
+client, and <code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code> are there for whoever runs
+it. Over HTTP, <code>verify_handler</code> needs a token with the <code>verify</code> scope. To host a
+scan-only server for free, see <a href="/docs/mcp.html#on-render">On Render</a>. Everything
+else is in <a href="/docs/mcp.html">docs/mcp.md</a>.</p>
+<h3 id="as-a-pre-commit-hook">As a pre-commit hook</h3>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">repos:
+  - repo: https://github.com/Yadnyesh8/ReceGuard
+    rev: &lt;commit SHA&gt;   # there is no release tag yet
+    hooks:
+      - id: raceguard
+</code></pre></div>
+<p>Scan only, staged files only, high confidence only, no Docker. The verify step
+never belongs in a pre-commit hook: a thirty second wait on commit gets the
+hook removed, and a hook that has been removed protects nothing.</p>
+<h2 id="commands">Commands</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Command"><code>scan</code></td>
+<td data-label="What it does">finds the windows; no Docker</td>
+</tr>
+<tr>
+<td data-label="Command"><code>verify</code></td>
+<td data-label="What it does">proves one against a real PostgreSQL</td>
+</tr>
+<tr>
+<td data-label="Command"><code>fix</code></td>
+<td data-label="What it does">prints the patch; <code>--apply</code> applies it, reverifies and runs your tests</td>
+</tr>
+<tr>
+<td data-label="Command"><code>init</code></td>
+<td data-label="What it does">writes <code>raceguard.yaml</code> from a scan</td>
+</tr>
+<tr>
+<td data-label="Command"><code>adopt</code></td>
+<td data-label="What it does">sets up the baseline and the CI workflow</td>
+</tr>
+<tr>
+<td data-label="Command"><code>ci</code></td>
+<td data-label="What it does">scans, gates and writes every report a CI host reads</td>
+</tr>
+<tr>
+<td data-label="Command"><code>baseline</code></td>
+<td data-label="What it does">records or checks accepted findings</td>
+</tr>
+<tr>
+<td data-label="Command"><code>mcp</code></td>
+<td data-label="What it does">runs the MCP server, or installs it in an editor</td>
+</tr>
+<tr>
+<td data-label="Command"><code>report</code></td>
+<td data-label="What it does">prints a stored run again, as text, HTML or JSON</td>
+</tr>
+<tr>
+<td data-label="Command"><code>doctor</code></td>
+<td data-label="What it does">checks Docker, the image, the config and the imports</td>
+</tr>
+<tr>
+<td data-label="Command"><code>clean</code></td>
+<td data-label="What it does">removes containers a killed run left behind</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every option is in the <a href="/docs/cli.html">command reference</a>.</p>
+<h2 id="what-is-in-scope-for-v1">What is in scope for v1</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Dimension">Language</td>
+<td data-label="Supported">Python 3.11, 3.12, 3.13</td>
+</tr>
+<tr>
+<td data-label="Dimension">Framework</td>
+<td data-label="Supported">FastAPI and Starlette routing, <code>def</code> and <code>async def</code> handlers</td>
+</tr>
+<tr>
+<td data-label="Dimension">Data access</td>
+<td data-label="Supported">SQLAlchemy 2.x ORM and Core, plus raw <code>text()</code> SQL</td>
+</tr>
+<tr>
+<td data-label="Dimension">Database</td>
+<td data-label="Supported">PostgreSQL 14 to 17</td>
+</tr>
+<tr>
+<td data-label="Dimension">Migrations</td>
+<td data-label="Supported">Alembic, or any shell command you supply</td>
+</tr>
+<tr>
+<td data-label="Dimension">Delivery</td>
+<td data-label="Supported">CLI, MCP server, GitHub Action, pre-commit hook</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Explicitly out of scope for v1</strong>, so nobody has to open an issue to find out:
+Django ORM, Flask with raw psycopg, MySQL, SQLite, MongoDB, Redis-backed locks,
+Celery and other queue consumers, gRPC, GraphQL resolvers, and multi-service
+distributed transactions. Each becomes a v2 adapter behind the same contracts.</p>
+<h2 id="the-five-patterns">The five patterns</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Pattern</th>
+<th>Shape</th>
+<th>Usual fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Pattern"><code>oversell</code></td>
+<td data-label="Shape">counter compared to a threshold, then decremented</td>
+<td data-label="Usual fix">atomic <code>UPDATE ... WHERE</code></td>
+</tr>
+<tr>
+<td data-label="Pattern"><code>lost_update</code></td>
+<td data-label="Shape">value read and written back, no decision between</td>
+<td data-label="Usual fix">row lock or version column</td>
+</tr>
+<tr>
+<td data-label="Pattern"><code>single_use</code></td>
+<td data-label="Shape">one-time value checked then consumed</td>
+<td data-label="Usual fix">conditional <code>UPDATE</code></td>
+</tr>
+<tr>
+<td data-label="Pattern"><code>duplicate_insert</code></td>
+<td data-label="Shape">create-if-absent with no unique constraint</td>
+<td data-label="Usual fix"><code>ON CONFLICT</code> <strong>plus a migration</strong></td>
+</tr>
+<tr>
+<td data-label="Pattern"><code>aggregate_limit</code></td>
+<td data-label="Shape">count across rows checked, then a row added</td>
+<td data-label="Usual fix">advisory lock keyed by the group</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="recognised-guards">Recognised guards</h2>
+<p>A window is only a finding if nothing on the path protects it. RaceGuard
+recognises <code>with_for_update</code>, atomic expressions in <code>values()</code>, <code>ON CONFLICT</code>,
+<code>FOR UPDATE</code> inside raw SQL, advisory locks, a covering unique constraint, a
+version check in the <code>WHERE</code> clause, and SERIALIZABLE isolation.</p>
+<p>A row lock, an atomic <code>UPDATE</code> and a version check guard the table they name
+and nothing else. A <code>FOR UPDATE</code> on <code>accounts</code> does not clear a window on
+<code>items</code> in the same handler; that is reported at medium confidence with the
+other guard named.</p>
+<p>The window does not have to be in the route body. Calls are followed up to
+three deep into your own modules: service functions, service classes,
+repositories held on <code>self</code>, and <code>Depends</code> loaders. Those findings are medium
+confidence and point at the handler-side call, naming the file the SQL is in.
+Inherited methods, calls on an abstract base or Protocol (followed into the
+classes that implement it), and first-party modules outside the scanned
+directory are all followed. Not followed: a callable chosen at runtime
+(<code>getattr(obj, name)()</code>, a dict of handlers) and third-party packages.</p>
+<p>SERIALIZABLE <strong>without a retry wrapper is a partial guard, not a guard.</strong> It
+converts silent data corruption into user-visible 500s, which is better but not
+correct, so it is reported at reduced confidence rather than cleared.</p>
+<h2 id="hygiene-rules">Hygiene rules</h2>
+<p><code>raceguard ci</code> also checks one layer above the SQL: idempotency keys, rate
+limits, stale writes and retry loops. With <code>scan</code>, add <code>--hygiene</code>. The six rules
+are in <a href="/docs/hygiene.html">docs/hygiene.md</a>.</p>
+<h2 id="two-numbers-never-merged">Two numbers, never merged</h2>
+<p>Every target is verified twice:</p>
+<ul>
+<li><strong>amplified</strong>: a delay is inserted after the first read of the table under
+test. This proves the window exists and can be entered. It is the structural
+claim.</li>
+<li><strong>natural</strong>: no help at all. This measures how often it fires unaided. It is
+the operational claim.</li>
+</ul>
+<p>They are reported separately on purpose. The difference between &quot;your code has
+a race window&quot; and &quot;your code loses money three times in a hundred&quot; is the
+whole difference between an honest tool and an alarming one.</p>
+<h2 id="raceguard-governs-itself">RaceGuard governs itself</h2>
+<p>RaceGuard is a load generator by construction. Left ungoverned it is
+indistinguishable from an attack. The governor is mandatory, not a setting: a
+global concurrency ceiling, a minimum pause between trials, a hard per-run
+request budget, a token bucket on the outbound side, backpressure that stops on
+429 or 503 and honours <code>Retry-After</code>, and an ownership check that refuses to
+fire at a database RaceGuard did not create. Overriding that check requires
+typing the host name, and even then the ceiling drops and amplification is
+disabled.</p>
+<h2 id="exit-codes">Exit codes</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Code">0</td>
+<td data-label="Meaning">Completed, nothing above the configured gate</td>
+</tr>
+<tr>
+<td data-label="Code">1</td>
+<td data-label="Meaning">Findings or violations above the gate</td>
+</tr>
+<tr>
+<td data-label="Code">2</td>
+<td data-label="Meaning">Configuration or usage error</td>
+</tr>
+<tr>
+<td data-label="Code">3</td>
+<td data-label="Meaning">Infrastructure failure (Docker unavailable, image pull failed, budget exceeded)</td>
+</tr>
+<tr>
+<td data-label="Code">4</td>
+<td data-label="Meaning">Interrupted</td>
+</tr>
+</tbody>
+</table></div>
+<p>CI systems distinguish these. Conflating them makes a broken runner look like a
+security finding.</p>
+<h2 id="development">Development</h2>
+<div class="copy"><pre tabindex="0"><code class="language-bash">make setup     # venv plus every extra
+make check     # lint, types, tests, and the quality gates, exactly as CI runs them
+make gates     # just the scanner recall and false positive numbers
+</code></pre></div>
+<p>See <a href="/docs/contributing.html">CONTRIBUTING.md</a> for the rules that are enforced by
+tests rather than by review.</p>
+<p>The website is in <code>web/</code>. <code>python web/server.py</code> runs it at
+http://127.0.0.1:8000, and <code>python web/build_docs.py</code> rebuilds its documentation
+pages from this README and <code>docs/</code>.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/example.html"><span>Next</span>The example shop</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/README.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

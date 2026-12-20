@@ -28,7 +28,6 @@ FROM python:3.12-slim
 
 LABEL org.opencontainers.image.title="RaceGuard" \
       org.opencontainers.image.description="Find, prove, and repair atomicity violations in Python HTTP handlers." \
-      org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.source="https://github.com/Yadnyesh8/ReceGuard"
 
 RUN apt-get update \

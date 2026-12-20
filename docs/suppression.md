@@ -66,5 +66,5 @@ raceguard verify --target <id>
 ```
 
 A verdict is worth more than a comment. Suppress when the guard is real but
-lives somewhere RaceGuard cannot see — an upstream queue, a proxy, a service
-boundary — and say exactly where in the reason.
+lives somewhere RaceGuard cannot see (an upstream queue, a proxy, a service
+boundary) and say exactly where in the reason.

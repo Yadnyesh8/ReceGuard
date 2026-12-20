@@ -35,8 +35,8 @@ held, no round trip is added, and there is nothing for a reviewer to object to.
 
 ## select_for_update, when the decision cannot move into SQL
 
-A predicate the database has never heard of — a pricing engine, a regex, a call
-to another service — cannot go in a `WHERE` clause. Pushing it there would
+A predicate the database has never heard of (a pricing engine, a regex, a call
+to another service) cannot go in a `WHERE` clause. Pushing it there would
 change behaviour, not fix a race. Lock the row instead and keep the decision in
 Python, inside the same transaction.
 

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from CHANGELOG.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Changelog.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html" aria-current="page">Changelog</a>
+      <ul><li><a href="#unreleased">Unreleased</a></li><li><a href="#010---2026-08-31">0.1.0 - 2026-08-31</a></li></ul>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="changelog">Changelog</h1>
+<p>All notable changes to this project are documented here. The format follows
+<a href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>, and this project
+adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<p><code>raceguard.yaml</code> schema version 1 is guaranteed to keep working across every
+1.x release.</p>
+<h2 id="unreleased"><a href="https://github.com/Yadnyesh8/ReceGuard/compare/v0.1.0...HEAD">Unreleased</a></h2>
+<h3 id="removed">Removed</h3>
+<ul>
+<li>The Apache-2.0 licence.</li>
+</ul>
+<h3 id="added">Added</h3>
+<ul>
+<li>Documentation pages on the website, built from the README and <code>docs/</code>, with a
+command reference generated from the CLI and a page on the hygiene rules.</li>
+<li>The scanner follows calls out of the route body, up to three deep and into
+any scanned module: imported functions, <code>module.func</code>, <code>Class(...).method</code>,
+<code>instance.method</code>, <code>self.method</code>, <code>self.attr.method</code>, and <code>Depends(loader)</code>
+parameters. Previously only helpers defined in the handler's own file were
+followed, one hop, which missed windows that live in a service layer. These
+findings are reported at medium confidence, anchored at the handler-side
+call, with the helper's file in the new <code>Finding.related_files</code>.</li>
+<li>Call following also covers: methods inherited from a base class; a call on
+an abstract base or Protocol, followed into up to three implementing
+classes; factories and <code>Depends</code> providers typed with a return annotation;
+<code>Annotated[...]</code> dependency aliases; dataclass-style <code>repo: Repo</code> fields;
+and first-party modules outside the scanned directory, located on disk
+without importing them.</li>
+<li><code>raceguard fix</code> patches a window that sits wholly in one service function in
+another file, in that file (<code>Finding.origin</code>). A window split across
+functions gets a note saying so and what to do, not an empty diff.</li>
+<li>A SERIALIZABLE engine is recognised from another module when the handler
+runs code from, or imports directly from, the module that configures it. An
+imported retry decorator counts as the retry wrapper.</li>
+<li><code>raceguard adopt</code> pins the action and the pre-commit hook to a ref that
+exists upstream: the release tags when published, <code>main</code> until then.</li>
+<li><code>raceguard adopt</code>: baseline, CI workflow and next steps in one command. It
+creates files and never overwrites one.</li>
+<li><code>raceguard fix</code> prints diffs without a <code>raceguard.yaml</code>. <code>--apply</code> still
+needs one, because applying means reverifying.</li>
+<li>Scan output shows each finding's <code>raceguard fix --finding &lt;id&gt;</code> command.</li>
+<li><code>session.get(Model, id, with_for_update=True)</code> is recognised as a row lock.</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>
+<p>A row lock, atomic <code>UPDATE</code> or version check now clears only windows on the
+table it names. A lock on <code>accounts</code> used to silence a read-decide-write on
+<code>items</code> in the same handler; that window is now reported at medium with
+<code>guard_partial: a guard on a different table</code>. <code>aggregate_limit</code> and
+<code>duplicate_insert</code> keep the handler-wide rule, since locking the parent row
+is their standard guard.</p>
+</li>
+<li>
+<p>Scanning a subset of files (pre-commit) analyses the whole project for
+context and reports what touches those files, so a staged service file
+surfaces the route that reaches it. File arguments resolve against the
+working directory, which makes their paths match the baseline's.</p>
+</li>
+<li>
+<p>CI changed-only gating counts a finding as changed when any file holding
+part of its window is in the diff, not only the route file.</p>
+</li>
+<li>
+<p>The parse cache records the helper modules a file's findings depended on.</p>
+</li>
+<li>
+<p><code>raceguard ci</code>: one CI engine for GitHub Actions, GitLab CI and any other
+system, with changed-only gating on pull requests, a fingerprint baseline,
+a verification wall-clock budget, GitLab Code Quality output, inline
+annotations and a sticky PR/MR comment. The GitHub Action and a new GitLab
+template both call it.</p>
+</li>
+<li>
+<p><code>raceguard baseline write|check</code> and <code>Finding.fingerprint</code>, a line-independent
+key that also feeds SARIF <code>primaryLocationLineHash</code>.</p>
+</li>
+<li>
+<p><code>raceguard mcp serve|install</code>: the MCP server moved to <code>raceguard.mcp</code> with a
+streamable HTTP transport, bearer auth, a path sandbox, per-client budgets, a
+verify concurrency gate, <code>/healthz</code> <code>/readyz</code> <code>/metrics</code> <code>/version</code>, resources,
+prompts, tool annotations and drain-on-shutdown. <code>raceguard.mcp_server</code> stays
+as a shim.</p>
+</li>
+</ul>
+<h3 id="changed">Changed</h3>
+<ul>
+<li>The scanner reports <code>lost_update</code> only when the stored value depends on the
+row, and <code>duplicate_insert</code> only when the insert runs on the path where the
+row was absent. Renames, deletes and child inserts no longer fail the default
+gate. Rule output is keyed on the tool version, so caches refresh on upgrade.</li>
+<li>The natural phase always runs every trial. It used to stop on a hit, which
+inflated the rate it exists to report, and it now takes longer.</li>
+<li>With <code>--changed-only</code>, a diff that touches nothing under the scanned path
+gates nothing, instead of gating on every file. A failed diff still does.</li>
+<li><code>database.extensions</code> are created in the template, so trials inherit them.</li>
+<li>The <code>mcp</code> extra needs SDK 2.1 or later. The SDK v1 path crashed at startup.</li>
+</ul>
+<h3 id="security">Security</h3>
+<ul>
+<li><code>--allow-external-target</code> now compares the host you type. Any value was
+accepted, and <code>allow_external_target: true</code> alone was enough. A burst at an
+external target is now capped by the ceiling as documented.</li>
+<li>The app under test is published on loopback only.</li>
+<li><code>get_run</code> and <code>raceguard://runs</code> no longer follow symlinks out of the sandbox.</li>
+<li><code>verify_handler</code> over HTTP now requires the <code>verify</code> token scope. Scopes were
+parsed but never checked, so a read-only token could run project code. Add
+<code>:verify</code> to any token that should keep verifying.</li>
+</ul>
+<h3 id="fixed">Fixed</h3>
+<ul>
+<li>Amplification sleeps after the read, not before it, on every SQLAlchemy engine
+including async ones, and a run where it never fired is reported as natural
+timing. It used to attach only to modules named <code>shop</code>, <code>app</code> or <code>src</code> and
+claim an amplified run regardless.</li>
+<li><code>inprocess</code> mode no longer reimports a project-local <code>.venv</code>, which failed
+every trial, and reports an app crash as a 500 rather than as infrastructure.</li>
+<li>Seeding a table with no <code>id</code> column no longer rolls back every seed row.</li>
+<li><code>check_sql</code> may contain <code>%</code>.</li>
+<li><code>raceguard verify --no-amplify</code> no longer crashes.</li>
+<li><code>raceguard scan</code> takes several paths, which the pre-commit hook has always
+passed. A missing path, or a bad <code>--fail-on</code>, <code>--min-confidence</code> or <code>--format</code>,
+is exit 2 rather than a clean pass or a traceback reported as exit 1.</li>
+<li><code>raceguard fix --apply</code> exits 1 when a patch is rejected, and reverifies against
+the matched target's own invariant.</li>
+<li><code>raceguard ci</code> gates correctly on a subdirectory of a repository: paths from
+<code>git diff</code> never matched findings, so nothing in the diff was gated.</li>
+<li><code>raceguard.yaml</code> suppressions apply in <code>ci</code>, <code>fix</code>, <code>baseline</code> and the MCP
+server, not only <code>scan</code>. <code>ci</code> also honours the <code>hygiene</code> block.</li>
+<li>A run started on Docker-in-Docker or a remote daemon is no longer refused as
+an external target.</li>
+<li><code>run_budget_s</code> and advertised rate limits are enforced, a governor stop ends
+the run instead of erroring every remaining trial, and backpressure pauses
+once per trial rather than once per response.</li>
+<li><code>single_packet</code> over plain http runs <code>last_byte</code> and says so. It used to send
+the burst sequentially and report the race as not reproduced.</li>
+<li><code>start</code> honours shell quoting, and the amplification shim no longer replaces
+the image's own <code>PYTHONPATH</code>.</li>
+<li><code>raceguard verify</code> reports the targets that finished when a later one fails,
+rather than discarding them.</li>
+<li>Three of the reference app's five races could not be verified:
+<code>/coupons/redeem</code> returned 500 on every request, <code>/teams/{id}/members</code> hung on
+an engine shared across event loops, and the <code>transfer</code> target's identical
+requests could never break its own check.</li>
+<li><code>--allow-anonymous</code> no longer returns 401 when a reverse proxy forwards its
+<code>Authorization</code> header.</li>
+<li>The per-client verify cap is a rolling window (<code>RACEGUARD_MCP_SESSION_WINDOW</code>,
+one day). It used to lock a hosted token out until the server restarted.</li>
+<li><code>/readyz</code> and <code>doctor</code> no longer require Docker when <code>RACEGUARD_DATABASE_URL</code>
+supplies the database.</li>
+<li>The MCP server honours <code>PORT</code>, as hosts such as Render expect. <code>RACEGUARD_MCP_PORT</code> still
+wins.</li>
+</ul>
+<h2 id="010---2026-08-31"><a href="https://github.com/Yadnyesh8/ReceGuard/releases/tag/v0.1.0">0.1.0</a> - 2026-08-31</h2>
+<p>First release.</p>
+<h3 id="added">Added</h3>
+<ul>
+<li><strong>Scanner.</strong> Five-pass static analysis over FastAPI and Starlette handlers
+using libcst: route resolution through <code>APIRouter</code> prefixes and
+<code>include_router</code>, a data-driven matcher table, def-use linking with one-hop
+helper inlining, guard detection, and inline plus config suppression. Six
+rules: <code>oversell</code>, <code>lost_update</code>, <code>single_use</code>, <code>duplicate_insert</code>,
+<code>aggregate_limit</code>, and a low-confidence rule for handlers whose SQL is built
+at runtime.</li>
+<li><strong>Invariant synthesizer.</strong> Three sources tried in order (config, spec text,
+schema reflection) with the winner and its derivation recorded on every
+verdict. A blind critic pass, and a four-step mechanical validation gate that
+no candidate skips.</li>
+<li><strong>Verification harness.</strong> Ephemeral PostgreSQL via testcontainers, template
+database per run and a fresh database per trial, three arrival
+synchronisation strategies (barrier, last-byte, single-packet), deterministic
+gap amplification, and Wilson score intervals.</li>
+<li><strong>Governor.</strong> Global concurrency ceiling, inter-trial spacing, per-run
+request budget, outbound token bucket, backpressure on 429 and 503 honouring
+both rate-limit header spellings, and a target-ownership check.</li>
+<li><strong>Remediation.</strong> Six libcst codemods behind a decision table, with migrations
+emitted where the code change alone is insufficient, and an apply protocol
+that reverifies and runs your test suite before keeping anything.</li>
+<li><strong>Hygiene rules.</strong> Idempotency (including the check-then-act race inside an
+idempotency implementation itself), rate limiting, optimistic concurrency,
+unbounded retries, and swallowed serialization failures. Generates a working
+token-bucket limiter, in-process or Redis-backed.</li>
+<li><strong>Adapters.</strong> CLI with distinct exit codes and run artifacts, MCP server on
+SDK v2 with per-session and per-target budgets, GitHub Action emitting SARIF
+2.1.0, and a pre-commit hook.</li>
+<li><strong>Reference application</strong> in <code>examples/shop</code> with five reproducible races and
+one correctly guarded endpoint.</li>
+<li><strong>Corpus</strong> of 40 labelled fixtures and the evaluation harness that gates on
+them.</li>
+</ul>
+<h3 id="notes">Notes</h3>
+<ul>
+<li>The <code>group:</code> config key for multi-endpoint races is supported for firing;
+richer cross-endpoint invariants are planned for a later release.</li>
+<li><code>mode: inprocess</code> cannot reproduce races that depend on more than one
+process. Every verdict records the mode it ran in.</li>
+</ul>
+</article>
+<p class="turn"><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/CHANGELOG.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

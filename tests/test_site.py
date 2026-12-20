@@ -14,6 +14,7 @@ from starlette.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "web"))
 
+import build_docs  # noqa: E402
 import server  # noqa: E402
 
 USER = {"email": "dev@example.com", "password": "correct horse battery"}
@@ -186,3 +187,22 @@ def test_the_ai_page_quotes_what_was_recorded() -> None:
     source = (web / "checkout_test.py").read_text().splitlines()
     for number, line in re.findall(r'<span data-n="(\d+)">(.*)</span>', page):
         assert source[int(number) - 1] == html.unescape(line)
+
+
+def test_the_documentation_matches_its_sources() -> None:
+    """Run ``python web/build_docs.py`` after editing the README, docs/ or the CLI."""
+    pages = build_docs.build()
+    stale = [path.name for path, text in pages.items() if path.read_text("utf-8") != text]
+    assert stale == []
+    built = {path for path in pages if path.suffix == ".html"}
+    assert set((build_docs.STATIC / "docs").iterdir()) == built
+    for path in built:
+        page = path.read_text("utf-8")
+        for href in re.findall(r'href="(/docs/[^"]*|#[^"]*)"', page):
+            url, _, anchor = href.partition("#")
+            target = build_docs.STATIC / url[1:] if url else path
+            target = target / "index.html" if target.is_dir() else target
+            assert target in built, f"{path.name} links to {href}"
+            assert not anchor or f'id="{anchor}"' in target.read_text("utf-8"), (
+                f"{path.name}: {href}"
+            )

@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/cli.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commands | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Commands.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html" aria-current="page">Commands</a>
+      <ul><li><a href="#scan">scan</a></li><li><a href="#verify">verify</a></li><li><a href="#fix">fix</a></li><li><a href="#init">init</a></li><li><a href="#adopt">adopt</a></li><li><a href="#report">report</a></li><li><a href="#clean">clean</a></li><li><a href="#doctor">doctor</a></li><li><a href="#version">version</a></li><li><a href="#ci">ci</a></li><li><a href="#baseline-write">baseline write</a></li><li><a href="#baseline-check">baseline check</a></li><li><a href="#mcp-serve">mcp serve</a></li><li><a href="#mcp-install">mcp install</a></li></ul>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="command-reference">Command reference</h1>
+<p><code>raceguard COMMAND --help</code> prints the same text. Every command exits with
+<code>0</code> when nothing is above the gate, <code>1</code> on findings or violations, <code>2</code> on a
+configuration error, <code>3</code> when Docker or the network failed, and <code>4</code> when
+interrupted.</p>
+<h2 id="scan">scan</h2>
+<p>Static scan for read-modify-write windows. No Docker required.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard scan [PATHS...] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATHS</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Files or directories to scan. pre-commit passes several.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--format</code>, <code>-f</code></td>
+<td data-label="Default"><code>text</code></td>
+<td data-label="Meaning">text | json | sarif | html</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--min-confidence</code></td>
+<td data-label="Default"><code>medium</code></td>
+<td data-label="Meaning">high | medium | low</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--show-suppressed</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Also list suppressed findings with their reasons.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--hygiene</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Also run the hygiene rules.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--fail-on</code></td>
+<td data-label="Default"><code>high</code></td>
+<td data-label="Meaning">Gate: high | medium | low | never</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--config</code>, <code>-c</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Path to raceguard.yaml; found automatically when unset.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--output</code>, <code>-o</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Write to a file.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--no-cache</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Parse every file again.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--verbose</code>, <code>-v</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Show debug logging.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="verify">verify</h2>
+<p>Boot an ephemeral PostgreSQL, fire concurrent requests, check the invariant.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard verify [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--target</code>, <code>-t</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Target id; repeatable.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--trials</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Trials per phase; overrides the config.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--concurrency</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Requests fired at once; overrides the config.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--mode</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">container | inprocess</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--no-amplify</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Natural timing only.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--format</code>, <code>-f</code></td>
+<td data-label="Default"><code>text</code></td>
+<td data-label="Meaning">text | json | html</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--config</code>, <code>-c</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Path to raceguard.yaml; found automatically when unset.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--output</code>, <code>-o</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Write to a file.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--allow-external-target</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Type the host name to confirm firing at something RaceGuard did not create.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--verbose</code>, <code>-v</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Show debug logging.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="fix">fix</h2>
+<p>Propose a change. Prints a diff and exits unless --apply is given.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard fix [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--target</code>, <code>-t</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Target id from raceguard.yaml.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--finding</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Finding id from a scan.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--rule</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">A hygiene rule, e.g. missing_rate_limit.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--apply</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Apply, reverify, and run your tests.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--path</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project root, used without a config.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--config</code>, <code>-c</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Path to raceguard.yaml; found automatically when unset.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--verbose</code>, <code>-v</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Show debug logging.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="init">init</h2>
+<p>Generate raceguard.yaml from a scan. Nobody hand writes that file.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard init [PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project root to scan.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--force</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Overwrite an existing raceguard.yaml.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="adopt">adopt</h2>
+<p>Wire RaceGuard into this repository. Creates files, never overwrites one.</p>
+<p>Scans, records today's findings as a baseline so the first build is green
+and only NEW windows block, writes the CI workflow, and prints the two
+snippets it will not edit into your files for you.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard adopt [PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Repository root.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--dry-run</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Say what would be written.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="report">report</h2>
+<p>Re-render a stored run.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard report [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--run</code></td>
+<td data-label="Default"><code>latest</code></td>
+<td data-label="Meaning">Run id, or 'latest'.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--format</code>, <code>-f</code></td>
+<td data-label="Default"><code>text</code></td>
+<td data-label="Meaning">text | html | json</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--output</code>, <code>-o</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Write to a file.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="clean">clean</h2>
+<p>Remove containers and trial databases left behind by a killed run.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard clean [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--runs</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Also delete stored run folders.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--force</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Remove containers even if a run appears to be in progress.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="doctor">doctor</h2>
+<p>Check Docker, image pull, ports, permissions, and the config.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard doctor [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--config</code>, <code>-c</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Path to raceguard.yaml; found automatically when unset.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="version">version</h2>
+<p>Print the version.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard version
+</code></pre></div>
+<h2 id="ci">ci</h2>
+<p>Scan, verify what changed, gate, and emit every report the CI host reads.</p>
+<p>Exit 0 clean, 1 gated findings or violations, 2 configuration, 3 infrastructure.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard ci [PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project root.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--provider</code></td>
+<td data-label="Default"><code>auto</code></td>
+<td data-label="Meaning">auto | github | gitlab | generic</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--base</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Diff base ref; auto-detected per provider.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--changed-only</code>, <code>--all-files</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Gate on findings in changed files only (default: on for pull requests).</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--fail-on</code></td>
+<td data-label="Default"><code>high</code></td>
+<td data-label="Meaning">high | medium | low | never</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--baseline</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Accepted findings, by fingerprint.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--verify</code>, <code>--no-verify</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Verify targets whose handler changed.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--verify-required</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Fail (exit 3) rather than skip when Docker is missing.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--budget-seconds</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Wall clock cap for verification.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--hygiene</code>, <code>--no-hygiene</code></td>
+<td data-label="Default">on</td>
+<td data-label="Meaning">Run the hygiene rules too.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--sarif</code></td>
+<td data-label="Default"><code>raceguard.sarif</code></td>
+<td data-label="Meaning">SARIF 2.1.0 output; '' to skip.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--json</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Machine readable output path.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--codequality</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">GitLab Code Quality report path.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--summary</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Markdown summary path.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--annotations</code>, <code>--no-annotations</code></td>
+<td data-label="Default">on</td>
+<td data-label="Meaning">Inline annotations in the CI log.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--comment</code>, <code>--no-comment</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Sticky PR/MR comment.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--category</code></td>
+<td data-label="Default"><code>raceguard</code></td>
+<td data-label="Meaning">SARIF category.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="baseline-write">baseline write</h2>
+<p>Record every current finding's fingerprint so the next run does not gate on it.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard baseline write [PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project root.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--output</code>, <code>-o</code></td>
+<td data-label="Default"><code>.raceguard/baseline.json</code></td>
+<td data-label="Meaning">Write to a file.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="baseline-check">baseline check</h2>
+<p>Exit 1 on findings above the gate that are not in the baseline; report stale entries.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard baseline check [PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project root.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--baseline</code>, <code>-b</code></td>
+<td data-label="Default"><code>.raceguard/baseline.json</code></td>
+<td data-label="Meaning">The baseline file to compare with.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--fail-on</code></td>
+<td data-label="Default"><code>high</code></td>
+<td data-label="Meaning">Gate: high | medium | low | never</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="mcp-serve">mcp serve</h2>
+<p>Start the MCP server. Settings come from RACEGUARD_MCP_* with these overrides.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard mcp serve [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>--transport</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">stdio | http</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--host</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">HTTP bind address.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--port</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">HTTP port.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--project-root</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Sandbox root for every path.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--allow-any-path</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Disable the path sandbox (stdio only).</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--allow-anonymous</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">HTTP without bearer tokens (loopback only).</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--no-verify</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Disable verify_handler entirely.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="mcp-install">mcp install</h2>
+<p>Print (or write) the host configuration that launches this server over stdio.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard mcp install HOST [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>HOST</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">claude-desktop | claude-code | cursor | vscode</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--write</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Write into the host's config file.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--project-root</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Project the server may read; the working directory when unset.</td>
+</tr>
+</tbody>
+</table></div>
+</article>
+<p class="turn"><a class="next" href="/docs/configuration.html"><span>Next</span>Configuration</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/cli.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

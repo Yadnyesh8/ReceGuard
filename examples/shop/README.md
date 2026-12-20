@@ -8,8 +8,9 @@ everything that touches a database.
 ## The sixty second path
 
 ```
-pip install raceguard-cli
+pip install ".[harness]"      # from the repository root
 cd examples/shop
+pip install -e .
 raceguard scan .
 raceguard verify --target purchase
 ```

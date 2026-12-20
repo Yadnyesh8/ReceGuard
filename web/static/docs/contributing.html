@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from CONTRIBUTING.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contributing | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Contributing.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html" aria-current="page">Contributing</a>
+      <ul><li><a href="#getting-set-up">Getting set up</a></li><li><a href="#running-the-checks">Running the checks</a></li><li><a href="#the-rules-that-are-not-negotiable">The rules that are not negotiable</a></li><li><a href="#quality-gates">Quality gates</a></li><li><a href="#adding-a-pattern">Adding a pattern</a></li><li><a href="#commit-style">Commit style</a></li></ul>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="contributing">Contributing</h1>
+<h2 id="getting-set-up">Getting set up</h2>
+<div class="copy"><pre tabindex="0"><code class="language-bash">uv venv &amp;&amp; source .venv/bin/activate
+uv pip install -e &quot;.[dev,harness,mcp]&quot;
+pre-commit install
+</code></pre></div>
+<p>Docker is needed for the integration tests. Everything else runs without it.</p>
+<h2 id="running-the-checks">Running the checks</h2>
+<div class="copy"><pre tabindex="0"><code class="language-bash">ruff check raceguard tests          # lint
+ruff format --check raceguard       # formatting
+mypy raceguard                      # types
+pytest tests -q -m &quot;not docker&quot;     # fast suite
+pytest tests -q -m docker           # full pipeline against real PostgreSQL
+python tests/eval_corpus.py         # the quality gates
+</code></pre></div>
+<h2 id="the-rules-that-are-not-negotiable">The rules that are not negotiable</h2>
+<p>These are enforced by tests. If a change trips one, the change is wrong, not
+the test.</p>
+<ol>
+<li>
+<p><strong>The tool never claims safety.</strong> It reports what it found statically and
+what it reproduced dynamically, under stated conditions, and never says a
+handler is safe, secure, or verified. <code>tests/test_report_language.py</code>
+enforces this across every renderer.</p>
+</li>
+<li>
+<p><strong>Never change a corpus label to make a test pass.</strong> If a label in
+<code>tests/corpus/labels.yaml</code> looks wrong, say so in the pull request and stop.
+Adjusting the label instead of the matcher fixes the metric rather than the
+bug, and the resulting numbers are worse than no numbers because they look
+earned.</p>
+</li>
+<li>
+<p><strong>The import graph holds.</strong> <code>contracts.py</code> imports nothing from the project.
+Engine packages share only <code>contracts</code>, <code>config</code>, <code>errors</code>, and <code>db</code>.
+Orchestration lives in the adapters. <code>tests/test_import_discipline.py</code>
+checks this.</p>
+</li>
+<li>
+<p><strong>No model output is trusted.</strong> Anything a language model produces is a
+proposal that must survive a deterministic check. Strategy selection, code
+transformation, and verdict computation are mechanical and stay that way.</p>
+</li>
+<li>
+<p><strong>A patch that does not compile is worse than no patch.</strong> When a handler's
+shape does not match what a strategy rewrites, emit nothing and say why.</p>
+</li>
+</ol>
+<h2 id="quality-gates">Quality gates</h2>
+<p>A pull request must not regress these:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Metric">Scanner recall on <code>vulnerable/</code> at high + medium</td>
+<td data-label="Gate">≥ 90%</td>
+</tr>
+<tr>
+<td data-label="Metric">Scanner false positives on <code>safe/</code> at high</td>
+<td data-label="Gate">&lt; 5%</td>
+</tr>
+<tr>
+<td data-label="Metric">Every proposed patch applies, parses, and defines every name it uses</td>
+<td data-label="Gate">100%</td>
+</tr>
+<tr>
+<td data-label="Metric">Scan of 100 files, cold</td>
+<td data-label="Gate">&lt; 3 s</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>python tests/eval_corpus.py</code> prints the first two and exits non-zero when
+either fails.</p>
+<h2 id="adding-a-pattern">Adding a pattern</h2>
+<ol>
+<li>Write fixtures first, in <code>tests/corpus/{vulnerable,safe}/</code>, with labels you
+can justify from the code alone.</li>
+<li>Add the rule module under <code>raceguard/scanner/rules/</code>.</li>
+<li>Add the remediation strategy and its codemod.</li>
+<li>Add the SARIF rule descriptor so GitHub renders a useful alert.</li>
+<li>Re-run the corpus evaluation and report the before and after numbers in the
+pull request.</li>
+</ol>
+<h2 id="commit-style">Commit style</h2>
+<p>Present tense, imperative, explaining <em>why</em> where it is not obvious. The
+codebase leans on comments that explain reasoning rather than restating code;
+please match that.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/changelog.html"><span>Next</span>Changelog</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/CONTRIBUTING.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

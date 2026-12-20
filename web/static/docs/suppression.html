@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/suppression.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suppression | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Suppression.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html" aria-current="page">Suppression</a>
+      <ul><li><a href="#inline">Inline</a></li><li><a href="#in-the-config">In the config</a></li><li><a href="#keeping-them-auditable">Keeping them auditable</a></li><li><a href="#when-not-to-suppress">When not to suppress</a></li></ul>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="suppression">Suppression</h1>
+<p>The first false positive on a large repository decides whether the tool stays
+installed, so suppression shipped in v1 rather than waiting for someone to ask.</p>
+<h2 id="inline">Inline</h2>
+<div class="copy"><pre tabindex="0"><code class="language-python">item.stock -= qty  # raceguard: ignore[oversell] guarded by an upstream advisory lock
+</code></pre></div>
+<p>Three rules, all enforced rather than merely documented:</p>
+<ol>
+<li><strong>The comment must name a rule id.</strong> <code>ignore[]</code> is rejected with a message.
+<code>ignore[*]</code> suppresses everything at that location, and is honest about it.</li>
+<li><strong>A free-text reason is required.</strong> <code># raceguard: ignore[oversell]</code> with no
+reason is refused and the finding is still reported. A suppression with no
+reason is a silent decision, and silent decisions are what make a
+suppression file worthless a year later.</li>
+<li><strong>It is rule-scoped.</strong> <code>ignore[oversell]</code> does not silence a
+<code>duplicate_insert</code> in the same handler.</li>
+</ol>
+<p>Several rules can share one comment:</p>
+<div class="copy"><pre tabindex="0"><code class="language-python"># raceguard: ignore[oversell,lost_update] both are serialised by the import queue
+</code></pre></div>
+<p>A comment counts anywhere inside the window it is talking about, from the line
+above the read to the line below the write, because people put the comment
+where it reads naturally rather than on whichever line the scanner anchors to.</p>
+<h2 id="in-the-config">In the config</h2>
+<p>For a whole handler or a whole file:</p>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">suppress:
+  - handler: &quot;shop/routes/admin.py::bulk_import&quot;
+    rule: oversell
+    reason: &quot;single admin caller, serialised upstream by the import queue&quot;
+
+  - file: &quot;shop/legacy.py&quot;
+    rule: &quot;*&quot;
+    reason: &quot;scheduled for deletion in Q3; tracked in PLAT-4412&quot;
+</code></pre></div>
+<p><code>reason</code> is required here too.</p>
+<h2 id="keeping-them-auditable">Keeping them auditable</h2>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard scan . --show-suppressed
+</code></pre></div>
+<p>lists everything suppressed with its reason and location. A suppression that
+nobody can see is a suppression that becomes permanent.</p>
+<h2 id="when-not-to-suppress">When not to suppress</h2>
+<p>If the reason you are about to write is &quot;I think this is fine&quot;, verify it
+instead:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard verify --target &lt;id&gt;
+</code></pre></div>
+<p>A verdict is worth more than a comment. Suppress when the guard is real but
+lives somewhere RaceGuard cannot see (an upstream queue, a proxy, a service
+boundary) and say exactly where in the reason.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/reproduction-rate.html"><span>Next</span>Reproduction rate</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/suppression.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

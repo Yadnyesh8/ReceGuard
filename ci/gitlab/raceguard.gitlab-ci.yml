@@ -12,7 +12,7 @@
 # needs Docker-in-Docker; the `raceguard:verify` job below shows the shape.
 
 variables:
-  RACEGUARD_VERSION: ""            # empty installs from the repository under test's pin, see below
+  RACEGUARD_VERSION: ""            # empty installs from GitHub main; set it once a PyPI release exists
   RACEGUARD_PATH: "."
   RACEGUARD_FAIL_ON: "high"
   RACEGUARD_BASELINE: ""           # e.g. .raceguard/baseline.json
@@ -28,7 +28,7 @@ variables:
       if [ -n "$RACEGUARD_VERSION" ]; then
         pip install --quiet "raceguard-cli[harness]==${RACEGUARD_VERSION}"
       else
-        pip install --quiet "raceguard-cli[harness]"
+        pip install --quiet "raceguard-cli[harness] @ git+https://github.com/Yadnyesh8/ReceGuard"
       fi
     # A merge request pipeline runs on a detached HEAD; the diff base must be
     # fetchable or changed-only gating degrades to every file (and says so).
