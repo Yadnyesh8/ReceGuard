@@ -18,6 +18,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   followed, one hop, which missed windows that live in a service layer. These
   findings are reported at medium confidence, anchored at the handler-side
   call, with the helper's file in the new `Finding.related_files`.
+- Call following also covers: methods inherited from a base class; a call on
+  an abstract base or Protocol, followed into up to three implementing
+  classes; factories and `Depends` providers typed with a return annotation;
+  `Annotated[...]` dependency aliases; dataclass-style `repo: Repo` fields;
+  and first-party modules outside the scanned directory, located on disk
+  without importing them.
+- `raceguard fix` patches a window that sits wholly in one service function in
+  another file, in that file (`Finding.origin`). A window split across
+  functions gets a note saying so and what to do, not an empty diff.
+- A SERIALIZABLE engine is recognised from another module when the handler
+  runs code from, or imports directly from, the module that configures it. An
+  imported retry decorator counts as the retry wrapper.
+- `raceguard adopt` pins the action and the pre-commit hook to a ref that
+  exists upstream: the release tags when published, `main` until then.
 - `raceguard adopt`: baseline, CI workflow and next steps in one command. It
   creates files and never overwrites one.
 - `raceguard fix` prints diffs without a `raceguard.yaml`. `--apply` still

@@ -151,6 +151,19 @@ def propose(
 ) -> Patch:
     """Produce an unapplied unified diff plus a rationale. Never writes to disk."""
     root = Path(root)
+    shown = finding
+    if finding.origin is not None:
+        # The window is in a service function in another file. Patch it there:
+        # from here on the finding is that function, and the diff names its file.
+        finding = finding.model_copy(
+            update={
+                "handler": f"{finding.handler.split(':')[0]}:{finding.origin.function}",
+                "read_site": finding.origin.read_site,
+                "decision_site": finding.origin.decision_site,
+                "write_site": finding.origin.write_site,
+                "is_async": finding.origin.is_async,
+            }
+        )
     decision = choose(finding, invariant)
     target = build_target(finding, invariant)
 
@@ -182,6 +195,20 @@ def propose(
     )
 
     notes = list(command.notes)
+    if shown.origin is not None:
+        notes.append(
+            f"the window reported at {shown.read_site.file}:{shown.read_site.start_line} "
+            f"is inside {shown.origin.function}() in {finding.read_site.file}, so the "
+            f"change is made there and applies to every caller of it"
+        )
+    elif shown.related_files:
+        notes.append(
+            "this window is split across functions ("
+            + ", ".join([shown.read_site.file, *shown.related_files])
+            + "), so no single edit closes it. Lock where the row is loaded "
+            "(with_for_update on that read), or move the check and the write "
+            "into one conditional UPDATE"
+        )
     if not diff:
         notes.append(
             "no textual change was produced; the handler shape did not match what "

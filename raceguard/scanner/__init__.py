@@ -30,7 +30,7 @@ from .matchers import (
     is_isolation_serializable,
 )
 from .project import ProjectIndex
-from .routes import collect_routes, compose_route
+from .routes import _decorator_name, collect_routes, compose_route
 from .rules import RuleContext, all_rules
 from .suppress import (
     ConfigSuppression,
@@ -459,7 +459,12 @@ def _scan_source(
         analysis = analyze_handler(handler.node, positions, index, module_name, owner)
         _promote_helper_writes(analysis, facts)
 
-        if facts.serializable:
+        # The engine is configured wherever the session comes from, which is
+        # rarely this file: ask whether one is within reach of the code this
+        # handler actually runs.
+        reached = {module_name, *(h.module for h in analysis.helpers.values())}
+        serializable = facts.serializable or index.engine_serializable(reached)
+        if serializable:
             analysis.guards.add(GUARD_SERIALIZABLE)
 
         # A retry wrapper reaches this handler if the handler wears it, or if
@@ -468,7 +473,17 @@ def _scan_source(
         decorated = set(handler.decorators)
         for name in analysis.inlined_helpers:
             decorated |= {_decorator_base(d) for d in analysis.helpers[name].node.decorators}
-        if analysis.has_retry_wrapper or (decorated & facts.retry_functions):
+        # ...or the wrapper is imported, as a shared `@retry_on_conflict` is.
+        worn = [(module_name, name) for name in handler.decorators]
+        for name in analysis.inlined_helpers:
+            helper = analysis.helpers[name]
+            worn += [(helper.module, _decorator_name(d)) for d in helper.node.decorators]
+        imported_retry = any(
+            _contains_retry(target.node)
+            for module, name in worn
+            for target, _ in index.resolve_call(module, name)
+        )
+        if analysis.has_retry_wrapper or imported_retry or (decorated & facts.retry_functions):
             analysis.has_retry_wrapper = True
             analysis.guards.add(GUARD_RETRY_WRAPPER)
 
@@ -480,7 +495,7 @@ def _scan_source(
             source_lines=source_lines,
             table_of_model=facts.table_of_model,
             unique_keys=facts.unique_keys,
-            module_serializable=facts.serializable,
+            module_serializable=serializable,
             module_retry_wrapper=analysis.has_retry_wrapper,
         )
         # Order matters: the specific patterns claim their (read, write) pairs

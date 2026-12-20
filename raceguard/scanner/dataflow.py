@@ -31,7 +31,7 @@ from .matchers import (
 )
 
 if TYPE_CHECKING:
-    from .project import ClassRef, Helper, ProjectIndex
+    from .project import ClassRef, Helper, ProjectIndex, Target
 
 # How far a call chain is followed out of the handler. Three covers
 # route -> service -> repository; past that the taint links are too loose to
@@ -130,7 +130,9 @@ class Scope:
     """The function currently being walked: the handler, or a helper it reached."""
 
     module: str
-    cls: str | None
+    # What `self` is in here. For an inherited method this is the class of the
+    # object it was called on, not the class that happens to define it.
+    receiver: ClassRef | None
     positions: Mapping
     # Execution position of the call that entered this function. Every seq
     # stamped inside starts with it, so helper contents sort exactly where the
@@ -140,6 +142,23 @@ class Scope:
     # the handler-side call, where the suppression and the fix belong.
     anchor: tuple[int, int] | None = None
     instances: dict[str, ClassRef] = field(default_factory=dict)  # name -> class
+    # Set alongside anchor, so a finding can say where the code really is.
+    file: str = ""
+    function: str = ""
+    is_async: bool = False
+    lines: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Origin:
+    """Where a site reported at a handler-side call actually sits."""
+
+    file: str
+    function: str
+    is_async: bool
+    start: int
+    end: int
+    snippet: str
 
 
 @dataclass
@@ -160,6 +179,9 @@ class HandlerAnalysis:
     helper_call_span: dict[str, tuple[int, int]] = field(default_factory=dict)
     helper_call_scope: dict[str, Scope] = field(default_factory=dict)
     helper_assign: dict[str, str] = field(default_factory=dict)  # helper -> bound name
+    helper_receiver: dict[str, ClassRef | None] = field(default_factory=dict)
+    # id(Site | Write | Decision) -> where it really is, for cross-file sites.
+    origins: dict[int, Origin] = field(default_factory=dict)
     # Every call that carries a guard, so a rule can ask what it guards.
     guard_sites: list[Site] = field(default_factory=list)
     has_retry_wrapper: bool = False
@@ -190,7 +212,9 @@ class HandlerVisitor(cst.CSTVisitor):
         cls: str | None = None,
     ) -> None:
         self.index = index
-        self.scope = Scope(module=module, cls=cls, positions=positions)
+        self.scope = Scope(
+            module=module, receiver=(module, cls) if cls else None, positions=positions
+        )
         self.analysis = HandlerAnalysis()
         self._seen_calls: set[int] = set()
         # One Site per Call node. The assignment binder and the call visitor
@@ -222,32 +246,55 @@ class HandlerVisitor(cst.CSTVisitor):
 
     # -- call targets -----------------------------------------------------
 
-    def _resolve(self, func: cst.BaseExpression) -> Helper | None:
-        """The project function this expression calls, when it can be known."""
+    def _resolve_all(self, func: cst.BaseExpression) -> list[Target]:
+        """The project functions this expression can call, when knowable."""
         if self.index is None:
-            return None
+            return []
         if isinstance(func, cst.Name):
             name = func.value
         elif isinstance(func, cst.Attribute):
             name = dotted(func)
             if "." not in name:  # `(await x()).first()`: the receiver is unknown
-                return None
+                return []
         else:
-            return None
+            return []
         scope = self.scope
-        return self.index.resolve_call(scope.module, name, scope.cls, scope.instances)
+        return self.index.resolve_call(scope.module, name, scope.receiver, scope.instances)
 
-    def _note_helper_call(
-        self, helper: Helper, node: cst.Call | None, span: tuple[int, int], seq: tuple
+    def _resolve(self, func: cst.BaseExpression) -> Helper | None:
+        targets = self._resolve_all(func)
+        return targets[0][0] if targets else None
+
+    def _note_origin(self, item: object, node: cst.CSTNode) -> None:
+        scope = self.scope
+        if scope.anchor is None or id(item) in self.analysis.origins:
+            return
+        start, end = self._true_span(node)
+        snippet = "\n".join(scope.lines[start - 1 : end]).strip()[:400]
+        self.analysis.origins[id(item)] = Origin(
+            scope.file, scope.function, scope.is_async, start, end, snippet
+        )
+
+    def _note_helper_calls(
+        self, targets: list[Target], node: cst.Call | None, span: tuple[int, int], seq: tuple
     ) -> None:
+        """Record a call into project code, once per function it can reach.
+
+        Several targets means an interface with several implementations. Each
+        gets its own position just after the call, so their contents never
+        interleave and each is ordered as if it were the one that ran.
+        """
         analysis = self.analysis
-        analysis.helpers[helper.key] = helper
-        analysis.helper_calls[helper.key] = span[0]
-        if node is not None:
-            analysis.helper_call_nodes.setdefault(helper.key, node)
-        analysis.helper_call_seq.setdefault(helper.key, seq)
-        analysis.helper_call_span.setdefault(helper.key, span)
-        analysis.helper_call_scope.setdefault(helper.key, self.scope)
+        for alternative, (helper, receiver) in enumerate(targets):
+            position = seq if alternative == 0 else (*seq[:-1], seq[-1] + alternative / 1000)
+            analysis.helpers[helper.key] = helper
+            analysis.helper_calls[helper.key] = span[0]
+            if node is not None:
+                analysis.helper_call_nodes.setdefault(helper.key, node)
+            analysis.helper_call_seq.setdefault(helper.key, position)
+            analysis.helper_call_span.setdefault(helper.key, span)
+            analysis.helper_call_scope.setdefault(helper.key, self.scope)
+            analysis.helper_receiver.setdefault(helper.key, receiver)
 
     def enter_function(self, node: cst.FunctionDef) -> None:
         """Parameters that carry a service instance, or a ``Depends`` loader.
@@ -260,17 +307,38 @@ class HandlerVisitor(cst.CSTVisitor):
         self.scope.instances.update(self.index.param_classes(self.scope.module, node))
         params = [*node.params.params, *node.params.kwonly_params]
         for position, param in enumerate(params):
-            call = _depends_call(param)
+            call = self._depends_call(param)
             if call is None or not call.args:
                 continue
-            helper = self._resolve(call.args[0].value)
-            if helper is None:
+            targets = self._resolve_all(call.args[0].value)
+            if not targets:
                 continue
             seq = (*self.scope.prefix, 0, position)
-            self._note_helper_call(helper, None, self._span(param), seq)
-            self.analysis.helper_assign[helper.key] = param.name.value
+            self._note_helper_calls(targets, None, self._span(param), seq)
+            for helper, _ in targets:
+                self.analysis.helper_assign[helper.key] = param.name.value
+            self._bind_instance(param.name.value, targets[0][0])
 
-    # -- reads and writes -------------------------------------------------
+    def _depends_call(self, param: cst.Param) -> cst.Call | None:
+        """``= Depends(fn)``, ``Annotated[T, Depends(fn)]``, or a module level
+        alias of either: ``SessionDep = Annotated[Session, Depends(get_db)]``."""
+        nodes: list[cst.CSTNode | None] = [param.default, param.annotation]
+        if param.annotation is not None and self.index is not None:
+            annotation = param.annotation.annotation
+            if isinstance(annotation, cst.Name):
+                nodes.append(self.index.alias(self.scope.module, annotation.value))
+        for node in nodes:
+            found = _find_depends(node) if node is not None else None
+            if found is not None:
+                return found
+        return None
+
+    def _bind_instance(self, name: str, helper: Helper) -> None:
+        """``svc = get_service(db)`` with ``-> WalletService``: svc is ours."""
+        if self.index is not None:
+            ref = self.index.return_class(helper)
+            if ref is not None:
+                self.scope.instances[name] = ref
 
     def _seq_for(self, node: cst.CSTNode) -> tuple:
         """Execution order for one node, stable across re-visits.
@@ -301,6 +369,7 @@ class HandlerVisitor(cst.CSTVisitor):
         site = classify_call(node, start, end)
         site.seq = self._seq_for(node)
         self._sites[id(node)] = site
+        self._note_origin(site, node)
         return site
 
     def visit_Call(self, node: cst.Call) -> None:
@@ -328,9 +397,9 @@ class HandlerVisitor(cst.CSTVisitor):
 
         # A call into project code is followed, whatever its name looks like:
         # `repo.first(...)` on our own repository class is not Session.first.
-        helper = self._resolve(node.func)
-        if helper is not None:
-            self._note_helper_call(helper, node, (start, end), site.seq)
+        targets = self._resolve_all(node.func)
+        if targets:
+            self._note_helper_calls(targets, node, (start, end), site.seq)
         elif site.role is Role.read:
             # `result.scalar_one_or_none()` names no model of its own; it
             # inherits the one from the statement it is unwrapping.
@@ -431,9 +500,11 @@ class HandlerVisitor(cst.CSTVisitor):
             # it to whatever that helper actually read.
             call = value.expression if isinstance(value, cst.Await) else value
             if isinstance(call, cst.Call) and isinstance(target, cst.Name):
-                helper = self._resolve(call.func)
-                if helper is not None:
-                    self.analysis.helper_assign[helper.key] = target.value
+                targets = self._resolve_all(call.func)
+                if targets:
+                    for helper, _ in targets:
+                        self.analysis.helper_assign[helper.key] = target.value
+                    self._bind_instance(target.value, targets[0][0])
                 elif self.index is not None:
                     # `svc = WalletService(db)`: later `svc.withdraw()` is ours.
                     ref = self.index.resolve_class(self.scope.module, dotted(call.func))
@@ -526,6 +597,7 @@ class HandlerVisitor(cst.CSTVisitor):
             is_existence=bool(inline) or _is_existence_test(test),
         )
         self.analysis.decisions.append(decision)
+        self._note_origin(decision, test)
         return decision
 
     # -- retry / isolation detection --------------------------------------
@@ -574,6 +646,7 @@ class HandlerVisitor(cst.CSTVisitor):
             return
         self._seen_writes.add(key)
         self.analysis.writes.append(write)
+        self._note_origin(write, write.node)
 
     def _call_stores_read_value(self, site: Site, node: cst.Call) -> bool:
         """Does an UPDATE store something computed from the read?
@@ -752,8 +825,7 @@ def _string_constants(node: cst.CSTNode | None) -> set[str]:
     return out
 
 
-def _depends_call(param: cst.Param) -> cst.Call | None:
-    """``= Depends(fn)`` as a default, or inside ``Annotated[T, Depends(fn)]``."""
+def _find_depends(node: cst.CSTNode) -> cst.Call | None:
     found: list[cst.Call] = []
 
     class _V(cst.CSTVisitor):
@@ -761,9 +833,7 @@ def _depends_call(param: cst.Param) -> cst.Call | None:
             if dotted(call.func).rsplit(".", 1)[-1] in {"Depends", "Security"}:
                 found.append(call)
 
-    for node in (param.default, param.annotation):
-        if node is not None:
-            node.visit(_V())
+    node.visit(_V())
     return found[0] if found else None
 
 
@@ -836,12 +906,19 @@ def analyze_handler(
         anchor = caller.anchor
         if anchor is None and helper.module != module:
             anchor = analysis.helper_call_span[key]
+        receiver = analysis.helper_receiver.get(key)
+        if receiver is None and helper.cls:
+            receiver = (helper.module, helper.cls)
         scope = Scope(
             module=helper.module,
-            cls=helper.cls,
+            receiver=receiver,
             positions=info.positions,
             prefix=analysis.helper_call_seq[key],
             anchor=anchor,
+            file=helper.file,
+            function=helper.node.name.value,
+            is_async=helper.node.asynchronous is not None,
+            lines=info.source.splitlines() if anchor else [],
         )
         scopes[key] = scope
         # Bind the helper's parameters to the taint of the matching argument.

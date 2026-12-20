@@ -206,8 +206,10 @@ The window does not have to be in the route body. Calls are followed up to
 three deep into your own modules: service functions, service classes,
 repositories held on `self`, and `Depends` loaders. Those findings are medium
 confidence and point at the handler-side call, naming the file the SQL is in.
-Not followed: methods inherited from a base class, dynamic dispatch, and
-anything outside the scanned tree.
+Inherited methods, calls on an abstract base or Protocol (followed into the
+classes that implement it), and first-party modules outside the scanned
+directory are all followed. Not followed: a callable chosen at runtime
+(`getattr(obj, name)()`, a dict of handlers) and third-party packages.
 
 SERIALIZABLE **without a retry wrapper is a partial guard, not a guard.** It
 converts silent data corruption into user-visible 500s, which is better but not

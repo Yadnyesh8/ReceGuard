@@ -252,12 +252,14 @@ def test_adopt_then_fix_without_a_config(tmp_path, monkeypatch):
         "    await session.commit()\n"
     )
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "_remote_refs", lambda: {"refs/tags/v1": "a" * 40})
     runner = CliRunner()
 
     first = runner.invoke(cli.app, ["adopt"])
     assert first.exit_code == 0, first.output
     workflow = (tmp_path / ".github/workflows/raceguard.yml").read_text()
     assert "baseline: .raceguard/baseline.json" in workflow
+    assert "uses: Yadnyesh8/ReceGuard@v1" in workflow
     assert "${{ steps.raceguard.outputs.sarif }}" in workflow
     assert (tmp_path / ".raceguard/baseline.json").is_file()
 

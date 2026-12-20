@@ -88,6 +88,16 @@ class CodeSpan(BaseModel):
         return f"{self.file}:{self.start_line}"
 
 
+class Origin(BaseModel):
+    """The function that really holds a window reported at a call site."""
+
+    function: str
+    is_async: bool = True
+    read_site: CodeSpan
+    decision_site: CodeSpan | None = None
+    write_site: CodeSpan
+
+
 class Finding(BaseModel):
     """A static suspicion. Never a result. See ``Verdict`` for results."""
 
@@ -110,6 +120,9 @@ class Finding(BaseModel):
     # Other files holding part of the window (a service module the handler
     # calls into). Editing one of them is a change to this finding.
     related_files: list[str] = Field(default_factory=list)
+    # Set when the whole window sits in one function in another file: the
+    # place a patch has to be made, as opposed to where the finding is shown.
+    origin: Origin | None = None
 
     @property
     def files(self) -> set[str]:

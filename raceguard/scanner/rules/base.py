@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ...contracts import CodeSpan, Confidence, Finding, Pattern
+from ...contracts import CodeSpan, Confidence, Finding, Origin, Pattern
 from ..dataflow import Decision, HandlerAnalysis, Write
 from ..matchers import (
     FULL_GUARDS,
@@ -113,6 +113,35 @@ class RuleContext:
             related_files=sorted(
                 {h.file for h in _helpers_crossed(self, read, write, decision)} - {self.file}
             ),
+            origin=self._origin(read, write, decision),
+        )
+
+    def _origin(self, read: Site, write: Write, decision: Decision | None) -> Origin | None:
+        """One function in another file holding the read, the decision and the
+        write. Anything split across functions has no single place to patch."""
+        known = self.analysis.origins
+        parts = [known.get(id(p)) for p in (read, decision, write) if p is not None]
+        if not parts or any(p is None for p in parts):
+            return None
+        first = parts[0]
+        assert first is not None
+        if any((p.file, p.function) != (first.file, first.function) for p in parts if p):
+            return None
+
+        def span(part) -> CodeSpan | None:
+            at = known.get(id(part)) if part is not None else None
+            if at is None:
+                return None
+            return CodeSpan(file=at.file, start_line=at.start, end_line=at.end, snippet=at.snippet)
+
+        read_span, write_span = span(read), span(write)
+        assert read_span is not None and write_span is not None
+        return Origin(
+            function=first.function,
+            is_async=first.is_async,
+            read_site=read_span,
+            decision_site=span(decision),
+            write_site=write_span,
         )
 
 

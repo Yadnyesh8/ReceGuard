@@ -627,7 +627,7 @@ def init(
 # adopt: every integration step, once, in order
 # --------------------------------------------------------------------------
 
-ACTION_REF = "Yadnyesh8/ReceGuard@v1"
+ACTION = "Yadnyesh8/ReceGuard"
 REPO_URL = "https://github.com/Yadnyesh8/ReceGuard"
 BASELINE_PATH = ".raceguard/baseline.json"
 
@@ -655,12 +655,43 @@ jobs:
           category: raceguard
 """
 
-_PRE_COMMIT = f"""\
-  - repo: {REPO_URL}
-    rev: v{TOOL_VERSION}
+_PRE_COMMIT = """\
+  - repo: {repo}
+    rev: {rev}
     hooks:
       - id: raceguard
 """
+
+
+def _remote_refs() -> dict[str, str]:
+    """ref name -> sha for the RaceGuard repository, empty when unreachable."""
+    try:
+        listed = subprocess.run(
+            ["git", "ls-remote", "--tags", "--heads", REPO_URL],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    pairs = (line.split("\t") for line in listed.stdout.splitlines() if "\t" in line)
+    return {ref: sha for sha, ref in pairs}
+
+
+def _pinned_refs() -> tuple[str, str, bool]:
+    """(action ref, pre-commit rev, released) that resolve TODAY.
+
+    A generated workflow naming a tag that was never pushed fails on its first
+    run with "unable to resolve action", which is a worse first impression
+    than a branch pin. So the tags are used when they exist and `main` (by
+    commit, where pre-commit wants an immutable rev) when they do not.
+    """
+    refs = _remote_refs()
+    version_tag = f"v{TOOL_VERSION}"
+    major_tag = "v1"  # the floating tag the README and release.yml use
+    action = major_tag if f"refs/tags/{major_tag}" in refs else "main"
+    rev = version_tag if f"refs/tags/{version_tag}" in refs else refs.get("refs/heads/main", "main")
+    return action, rev, action != "main"
 
 
 @app.command()
@@ -718,6 +749,7 @@ def adopt(
             f"[dim]{len(result.findings)} existing finding(s) reported, not blocking[/]"
         )
 
+    action_ref, hook_rev, released = _pinned_refs()
     baseline_line = f"          baseline: {BASELINE_PATH}\n" if has_baseline else ""
     baseline_flag = f" --baseline {BASELINE_PATH}" if has_baseline else ""
     if (root / ".gitlab-ci.yml").exists():
@@ -730,7 +762,7 @@ def adopt(
     elif (root / ".github").is_dir() or not (root / ".git").exists():
         create(
             ".github/workflows/raceguard.yml",
-            _WORKFLOW.format(action=ACTION_REF, baseline=baseline_line),
+            _WORKFLOW.format(action=f"{ACTION}@{action_ref}", baseline=baseline_line),
             "static scan on every push and pull request, no Docker",
         )
     else:
@@ -739,7 +771,12 @@ def adopt(
     pre_commit = root / ".pre-commit-config.yaml"
     if pre_commit.exists() and "raceguard" not in pre_commit.read_text(encoding="utf-8"):
         out.print("  [yellow]add[/]      under `repos:` in .pre-commit-config.yaml:")
-        out.print(_PRE_COMMIT.rstrip(), markup=False)
+        out.print(_PRE_COMMIT.format(repo=REPO_URL, rev=hook_rev).rstrip(), markup=False)
+    if not released:
+        out.print(
+            f"  [dim]no release tag is published yet, so these pin `main`. "
+            f"Switch to {ACTION}@v1 once one is.[/]"
+        )
 
     out.print("\nnext")
     if result.findings:
