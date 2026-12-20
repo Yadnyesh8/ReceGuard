@@ -1,0 +1,9 @@
+# Only what the site needs. Leaving out pyproject.toml also makes Vercel install
+# from api/requirements.txt.
+/*
+!api
+!web
+!raceguard
+!examples
+!docs
+!vercel.json

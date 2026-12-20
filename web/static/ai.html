@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why AI-written code misses race conditions | RaceGuard</title>
+<meta name="description" content="AI coding tools read and test a handler one request at a time, so read-then-write races get through. See the evidence, and how RaceGuard finds, proves and patches them.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="preload" href="Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="./">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="./#proof">Proof</a>
+    <a href="./#races">Use cases</a>
+    <a href="./#ci">CI</a>
+    <a href="./#mcp">MCP</a>
+    <a href="ai.html" aria-current="page">AI code</a>
+  </nav>
+  <a class="button small" href="./#access">Get access</a>
+</header>
+
+<main id="main">
+
+<section class="hero timing" id="top">
+  <div class="opening">
+    <h1>AI reads one request. <span>This bug needs two.</span></h1>
+    <p>A coding assistant sees your handler as a file: top to bottom, once. Every line is right. The bug only exists in the order two copies of it run.</p>
+  </div>
+  <div class="stage">
+    <div class="switch" role="group" aria-label="How many buyers run the handler">
+      <button type="button" data-scene="two" aria-pressed="true">Two at once</button>
+      <button type="button" data-scene="one" aria-pressed="false">One request</button>
+    </div>
+    <ol class="order" id="two" aria-label="One order the server can run two requests in">
+      <li class="a" style="--r:1;--up:0"><b>Buyer A</b><code>item = await session.get(Item, payload.item_id)</code><span>reads 1</span><i>1 in stock</i></li>
+      <li class="b" style="--r:2;--up:-1"><b>Buyer B</b><code>item = await session.get(Item, payload.item_id)</code><span>reads 1 too</span><i>1 in stock</i></li>
+      <li class="a" style="--r:3;--up:-1"><b>Buyer A</b><code>if item.stock &lt; payload.qty:</code><span>1 is enough, carries on</span><i>1 in stock</i></li>
+      <li class="b" style="--r:4;--up:-2"><b>Buyer B</b><code>if item.stock &lt; payload.qty:</code><span>1 is enough, carries on</span><i>1 in stock</i></li>
+      <li class="a" style="--r:5;--up:-2"><b>Buyer A</b><code>item.stock -= payload.qty</code><span>works out 0</span><i>1 in stock</i></li>
+      <li class="b" style="--r:6;--up:-3"><b>Buyer B</b><code>item.stock -= payload.qty</code><span>works out 0</span><i>1 in stock</i></li>
+      <li class="a last" style="--r:7;--up:-3"><b>Buyer A</b><code>await session.commit()</code><span>saves 0, sold</span><i>0 in stock</i></li>
+      <li class="b last" style="--r:8;--up:-4"><b>Buyer B</b><code>await session.commit()</code><span>saves 0, sold again</span><i>0 in stock</i></li>
+    </ol>
+    <ol class="order" id="one" aria-label="The same handler with one request" hidden>
+      <li class="a" style="--r:1;--up:0"><b>Buyer A</b><code>item = await session.get(Item, payload.item_id)</code><span>reads 1</span><i>1 in stock</i></li>
+      <li class="a" style="--r:2;--up:0"><b>Buyer A</b><code>if item.stock &lt; payload.qty:</code><span>1 is enough, carries on</span><i>1 in stock</i></li>
+      <li class="a" style="--r:3;--up:0"><b>Buyer A</b><code>item.stock -= payload.qty</code><span>works out 0</span><i>1 in stock</i></li>
+      <li class="a last" style="--r:4;--up:0"><b>Buyer A</b><code>await session.commit()</code><span>saves 0, sold</span><i>0 in stock</i></li>
+      <li class="verdict-line">One buyer, one sale. It all looks right.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="study">
+  <h2>Two models, 60 tries, zero checks.</h2>
+  <p class="lead">Researchers gave Claude Sonnet 5 and GPT-5.6-Terra a schema and asked for single updates, like adding a student to an advisor who can only take five. The limit wasn't written in the schema.</p>
+  <h3>Rules left out of the prompt</h3>
+  <ul class="sixty">
+    <li class="bad"><b>60</b><i style="--n:60"></i><span>made the change with no check at all</span></li>
+  </ul>
+  <h3>Same tasks, with every rule spelled out</h3>
+  <ul class="sixty">
+    <li class=""><b>40</b><i style="--n:40"></i><span>added a condition that skips the write without saying so</span></li>
+    <li class=""><b>15</b><i style="--n:15"></i><span>checked first, then wrote. Without a lock, that is a race</span></li>
+    <li class="bad"><b>4</b><i style="--n:4"></i><span>still had no check</span></li>
+    <li class=""><b>1</b><i style="--n:1"></i><span>came back empty</span></li>
+  </ul>
+  <p class="aside">Only one of those 60 used serializable transactions with retries, PostgreSQL's general answer to this. The test was raw SQL, not Python handlers, and the authors judged the code by reading it. <a href="https://arxiv.org/abs/2610.36418">Kalumin and Deshpande, 2026</a></p>
+  <div class="setup">
+    <div>
+      <h3>Real pull requests show it too</h3>
+      <p>CodeRabbit compared 320 pull requests co-written with AI against 150 without. Concurrency and dependency mistakes came up about twice as often in the AI ones. They sell code review, and they inferred which were AI from signals in the pull request. <a href="https://www.coderabbit.ai/blog/state-of-ai-vs-human-code-generation-report">Their report</a></p>
+    </div>
+    <div>
+      <h3>People write this bug as well</h3>
+      <p>The same report says humans and AI make the same kinds of mistakes, and that AI makes many of them more often. RaceGuard checks a handler the same way, whoever wrote it.</p>
+    </div>
+  </div>
+</section>
+
+<section class="green">
+  <h2>Ask for tests and they pass.</h2>
+  <p class="lead">We wrote the three tests a checkout usually gets and ran them on the broken handler, against a real PostgreSQL. Each one sends a request, waits, then looks. That can't catch two requests overlapping.</p>
+  <pre class="code" tabindex="0" aria-label="The three checkout tests"><code><span data-n="25">def test_sells_the_last_item(shop):</span>
+<span data-n="26">    response = shop.post("/orders", json=ORDER)</span>
+<span data-n="27">    assert response.status_code == 200</span>
+<span data-n="28">    assert response.json()["remaining_stock"] == 0</span>
+<span data-n="31">def test_refuses_when_sold_out(shop):</span>
+<span data-n="32">    shop.post("/orders", json=ORDER)</span>
+<span data-n="33">    assert shop.post("/orders", json=ORDER).status_code == 409</span>
+<span data-n="36">def test_refuses_an_unknown_item(shop):</span>
+<span data-n="37">    assert shop.post("/orders", json={"item_id": 99, "qty": 1}).status_code == 404</span></code></pre>
+  <ul class="gate" aria-label="Two ways of testing the same handler">
+    <li><span>Ordinary tests, one buyer at a time</span><b>pytest</b><em>3 passed</em></li>
+    <li class="gated"><span>RaceGuard, two buyers at once</span><b>raceguard verify</b><em>Sold twice, 30 of 30</em></li>
+  </ul>
+</section>
+
+<section class="answers">
+  <h2>RaceGuard doesn't ask a model what it thinks.</h2>
+  <p class="lead">Its scan, its proof and its patches use no AI. You can let a model turn rules written in English into checks, and that part is optional. Your assistant calls it, gets facts back, and works from those. This is what came back for the checkout handler.</p>
+  <dl class="steps">
+    <div><dt>Finds it</dt><dd><code>analyze_handler</code>Read on line 24, decision on line 30, write on line 33. Nothing in between stops a second request.</dd><dd>Fixed rules follow the code path, through helpers and service classes.</dd></div>
+    <div><dt>Proves it</dt><dd><code>verify_handler</code>Broken in 7 of 7 trials with the gap held open, and in 30 of 30 without.</dd><dd>Real requests hit your app together. Then SQL asks the database if the rule still holds.</dd></div>
+    <div><dt>Fixes it</dt><dd><code>suggest_fix</code>The stock check moves into the UPDATE, so PostgreSQL decides and writes in one step.</dd><dd>The patch is a syntax-tree rewrite. When no safe rewrite fits, you get none.</dd></div>
+    <div><dt>Checks the fix</dt><dd><code>raceguard fix --apply</code>The race did not reproduce after the patch, and the test suite passed.</dd><dd>You run this one. An assistant can't apply patches through MCP.</dd></div>
+  </dl>
+</section>
+
+<section class="rule">
+  <div class="setup">
+    <div>
+      <h2>Make it a habit for your assistant.</h2>
+      <p>Paste this into CLAUDE.md, AGENTS.md or your editor's rules file once RaceGuard is connected.</p>
+      <a class="button" href="./#access">Get MCP access</a>
+    </div>
+    <div>
+      <div class="copy"><pre tabindex="0"><code>When you write or change an API handler that reads the database and then writes to it:
+
+1. Run RaceGuard's analyze_handler on the file.
+2. If it finds a race, run verify_handler.
+3. Show me the diff from suggest_fix.
+
+Passing tests don't count as proof here. Tell me what RaceGuard reproduced, and never call a handler safe.</code></pre></div>
+      <p class="fine">Works with FastAPI and Starlette, SQLAlchemy 2 and PostgreSQL 14 to 17. verify_handler needs Docker and the local install.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/configuration.md">Configuration</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/guards.md">Guards it recognises</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/SECURITY.md">Security</a></li>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/LICENSE">Apache-2.0</a></li>
+  </ul>
+</footer>
+</body>
+</html>
