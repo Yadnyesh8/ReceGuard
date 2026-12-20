@@ -293,8 +293,8 @@ async def boot_container(
     """Run the app in its own container, reachable on a published port.
 
     Security posture (section 15): capabilities dropped, read only root
-    filesystem with a writable tmpfs, memory and CPU quotas, the source
-    directory mounted read only, and a wall clock kill.
+    filesystem with a writable tmpfs, memory and CPU quotas, no mount of the
+    source, and a wall clock kill.
     """
     from .amplify import sitecustomize_source
 

@@ -42,3 +42,9 @@ for (const button of $$("[data-scene]")) {
     scene.hidden = false;
   });
 }
+
+// ------------------------------------------------------------------------ docs
+
+// The page list can be taller than the window. Keep the open page in view.
+const pages = $(".pages");
+if (pages) pages.scrollTop = $(".pages [aria-current]").offsetTop - pages.clientHeight / 3;

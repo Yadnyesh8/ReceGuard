@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0     # changed-only gating needs the merge base
-      - uses: Yadnyesh8/ReceGuard@v1
+      - uses: Yadnyesh8/ReceGuard@main   # or a commit SHA; no release tag yet
         id: raceguard
         with:
           fail-on: high
@@ -76,8 +76,9 @@ jobs:
 Inline annotations need no upload permission; they are workflow commands the
 runner renders on the diff. The sticky comment is created once per pull
 request and edited on later pushes. The step summary carries the same
-Markdown. `version:` pins a PyPI release; empty installs the action's own
-checkout, which works before any release exists.
+Markdown. Leave `version:` empty: it installs a PyPI release, and there is none
+yet. Empty installs the action's own checkout, so the ref you pin is the version
+you run.
 
 ## GitLab CI
 
@@ -92,7 +93,8 @@ variables:
 
 The `raceguard` job publishes `gl-code-quality-report.json` (inline in the
 merge request widget) and `raceguard.sarif` (the SAST tab). `--comment` uses
-`GITLAB_TOKEN` or falls back to `CI_JOB_TOKEN`.
+`GITLAB_TOKEN` or falls back to `CI_JOB_TOKEN`. With `RACEGUARD_VERSION` empty the
+job installs RaceGuard from this repository's `main` branch.
 
 ## Everyone else
 

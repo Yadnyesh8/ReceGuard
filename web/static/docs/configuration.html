@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/configuration.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Configuration.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html" aria-current="page">Configuration</a>
+      <ul><li><a href="#appdatabase_url_driver">app.database_url_driver</a></li><li><a href="#settings-the-example-leaves-out">Settings the example leaves out</a></li><li><a href="#seeding-philosophy">Seeding philosophy</a></li><li><a href="#choosing-the-invariant-kind">Choosing the invariant kind</a></li><li><a href="#environment-variables">Environment variables</a></li><li><a href="#the-multi-endpoint-shape">The multi-endpoint shape</a></li></ul>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="configuration-reference">Configuration reference</h1>
+<p>Nobody hand-writes this file. <code>raceguard init</code> generates it from a scan: routes
+from decorators, payloads from the endpoint's Pydantic request model, seed rows
+from the SQLAlchemy model with boundary values filled in, and invariants from
+schema constraints. You then edit auth and the specifics.</p>
+<p>Schema version 1 keeps working across all 1.x releases.</p>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">version: 1
+
+app:
+  module: &quot;shop.main:app&quot;                    # for inprocess mode
+  start: &quot;uvicorn shop.main:app --host 0.0.0.0 --port 8000 --workers 4&quot;
+  dockerfile: &quot;Dockerfile&quot;                   # optional, for container mode
+  health_path: &quot;/health&quot;
+  base_url: &quot;http://localhost:8000&quot;
+  database_url_env: &quot;DATABASE_URL&quot;
+  database_url_driver: &quot;asyncpg&quot;             # see note below
+  migrate: &quot;alembic upgrade head&quot;
+  test_command: &quot;pytest -q&quot;
+  thread_pool_size: 40                       # informational; warns on concurrency
+
+database:
+  image: &quot;postgres:17-alpine@sha256:&lt;digest&gt;&quot;
+  extensions: [&quot;pgcrypto&quot;]
+
+defaults:
+  mode: container                            # container | inprocess
+  trials: 20
+  concurrency: 8
+  sync: barrier                              # barrier | last_byte | single_packet
+  amplify: true
+  amplify_ms: 25
+  trial_timeout_s: 30
+  target_budget_s: 300
+
+governor:
+  max_global_concurrency: 16
+  min_trial_spacing_ms: 250
+  max_requests_per_run: 5000
+  respect_rate_limit_headers: true
+
+synth:
+  provider: none                             # none | claude | openai | command
+  critic_enabled: true
+
+targets:
+  - id: purchase
+    route: &quot;POST /orders&quot;
+    handler: &quot;shop/routes/orders.py::create_order&quot;
+    spec: &quot;an order must never reduce stock below zero&quot;
+    payload: { item_id: 1, qty: 1 }
+    headers: { Authorization: &quot;Bearer ${RG_TEST_TOKEN}&quot; }
+    seed:
+      items:
+        - { id: 1, sku: &quot;ABC&quot;, stock: 1 }
+    invariant:
+      kind: non_negative
+      table: items
+      column: stock
+    concurrency: 2
+    trials: 30
+
+hygiene:
+  enabled: true
+
+suppress:
+  - handler: &quot;shop/routes/admin.py::bulk_import&quot;
+    rule: oversell
+    reason: &quot;single admin caller, serialised upstream by the import queue&quot;
+</code></pre></div>
+<h2 id="appdatabase_url_driver"><code>app.database_url_driver</code></h2>
+<p>The SQLAlchemy driver your application expects in its URL, such as <code>asyncpg</code> or
+<code>psycopg</code>. Leave it unset for a synchronous app and the URL arrives as plain
+<code>postgresql://</code>.</p>
+<p>RaceGuard does <strong>not</strong> guess this. An async app handed a sync URL fails at
+import with an error naming <code>psycopg2</code>, which points nowhere near the actual
+problem.</p>
+<h2 id="settings-the-example-leaves-out">Settings the example leaves out</h2>
+<p>Everything here has a default, so add a line only to change one.</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Key"><code>app.source_root</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">where <code>fix --rule missing_rate_limit</code> writes the limiter</td>
+</tr>
+<tr>
+<td data-label="Key"><code>app.env</code></td>
+<td data-label="Default"><code>{}</code></td>
+<td data-label="Meaning">extra environment variables for the app under test</td>
+</tr>
+<tr>
+<td data-label="Key"><code>database.template_name</code></td>
+<td data-label="Default"><code>rg_template</code></td>
+<td data-label="Meaning">name of the migrated database each trial is copied from</td>
+</tr>
+<tr>
+<td data-label="Key"><code>defaults.run_budget_s</code></td>
+<td data-label="Default">1800</td>
+<td data-label="Meaning">wall clock cap for a whole run, across all targets</td>
+</tr>
+<tr>
+<td data-label="Key"><code>governor.refill_per_second</code></td>
+<td data-label="Default">20</td>
+<td data-label="Meaning">sustained outbound request rate</td>
+</tr>
+<tr>
+<td data-label="Key"><code>governor.burst_capacity</code></td>
+<td data-label="Default">40</td>
+<td data-label="Meaning">requests allowed in one burst</td>
+</tr>
+<tr>
+<td data-label="Key"><code>governor.external_concurrency_ceiling</code></td>
+<td data-label="Default">4</td>
+<td data-label="Meaning">concurrency cap when firing at an external target</td>
+</tr>
+<tr>
+<td data-label="Key"><code>hygiene.rules</code></td>
+<td data-label="Default">all six</td>
+<td data-label="Meaning">which <a href="/docs/hygiene.html">hygiene rules</a> run</td>
+</tr>
+<tr>
+<td data-label="Key"><code>synth.model</code></td>
+<td data-label="Default">per provider</td>
+<td data-label="Meaning">model name for <code>claude</code> or <code>openai</code></td>
+</tr>
+<tr>
+<td data-label="Key"><code>synth.command</code></td>
+<td data-label="Default">unset</td>
+<td data-label="Meaning">for <code>provider: command</code>: a shell command that reads JSON on stdin and prints JSON</td>
+</tr>
+<tr>
+<td data-label="Key"><code>synth.timeout_s</code></td>
+<td data-label="Default">60</td>
+<td data-label="Meaning">seconds to wait for <code>synth.command</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Any target can override <code>concurrency</code>, <code>trials</code>, <code>mode</code>, <code>sync</code>, <code>amplify</code> and
+<code>amplify_ms</code>. It can also set <code>amplify_table</code>, the table whose first read is
+delayed, when that is not the invariant's own table.</p>
+<p>An <code>invariant</code> also takes <code>check_sql</code> and <code>params</code>, <code>key_columns</code> for the two
+grouped kinds, <code>expected_total</code> for <code>conservation</code>, and <code>limit</code> for
+<code>aggregate_limit</code>.</p>
+<p><code>provider: claude</code> needs the <code>anthropic</code> package and <code>provider: openai</code> needs
+<code>openai</code>. Without the package, RaceGuard falls back to the schema.</p>
+<h2 id="seeding-philosophy">Seeding philosophy</h2>
+<p>Use the tightest state that can expose the invariant. <code>stock = 1</code> with
+concurrency 2 is a far better signal than <code>stock = 100</code> with concurrency 50,
+because the final state distinguishes a violation cleanly rather than burying
+it in noise. <code>raceguard init</code> generates tight seeds automatically.</p>
+<h2 id="choosing-the-invariant-kind">Choosing the invariant kind</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Kind"><code>non_negative</code></td>
+<td data-label="Check"><code>SELECT ... WHERE column &lt; 0</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><code>conservation</code></td>
+<td data-label="Check"><code>SELECT SUM(col) ... HAVING SUM(col) &lt;&gt; :expected</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><code>single_use</code></td>
+<td data-label="Check"><code>GROUP BY key HAVING COUNT(*) &gt; 1</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><code>duplicate_insert</code></td>
+<td data-label="Check"><code>GROUP BY natural_key HAVING COUNT(*) &gt; 1</code></td>
+</tr>
+<tr>
+<td data-label="Kind"><code>aggregate_limit</code></td>
+<td data-label="Check">grouped aggregate compared against the limit</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The one that catches people out.</strong> If a handler decrements through an ORM
+attribute (<code>item.stock -= qty</code>) rather than in SQL, two concurrent requests
+both write the <em>same</em> value: stock goes 1 → 0 twice, never to −1. A
+<code>non_negative</code> check therefore <strong>holds</strong> while two units were sold from a stock
+of one. Use a <code>conservation</code> check comparing the amount remaining against the
+work recorded. RaceGuard warns when a run looks like this: the invariant held
+but more requests succeeded than the seed allowed.</p>
+<p><code>check_sql</code> may always be written by hand, and it must return <strong>rows only when
+the invariant is violated</strong>. That convention is enforced in one place and every
+generated check follows it.</p>
+<h2 id="environment-variables">Environment variables</h2>
+<p><code>${VAR}</code> is substituted at load time; <code>${VAR:-default}</code> supplies a fallback. An
+undefined variable with no default is an error, not an empty string. Resolved
+values never reach run artifacts.</p>
+<h2 id="the-multi-endpoint-shape">The multi-endpoint shape</h2>
+<p><code>group:</code> reserves the config key for two different endpoints fired together,
+where the collision only happens when A and B overlap. v1 fires the group; the
+invariant machinery is unchanged.</p>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">  - id: checkout_race
+    group:
+      - { route: &quot;POST /cart/apply-coupon&quot;, payload: { code: &quot;SAVE10&quot; } }
+      - { route: &quot;POST /cart/checkout&quot;, payload: {} }
+    invariant:
+      kind: single_use
+      table: coupon_redemptions
+</code></pre></div>
+</article>
+<p class="turn"><a class="next" href="/docs/ci.html"><span>Next</span>CI</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/configuration.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

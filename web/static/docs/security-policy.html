@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from SECURITY.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security policy | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Security policy.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html" aria-current="page">Security policy</a>
+      <ul><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li><li><a href="#supported-versions">Supported versions</a></li><li><a href="#threat-model">Threat model</a></li><li><a href="#out-of-scope">Out of scope</a></li></ul>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="security-policy">Security policy</h1>
+<p>RaceGuard executes other people's code and other people's SQL, and it needs
+Docker access to do its job. That makes it a tool worth attacking, and we treat
+reports accordingly.</p>
+<h2 id="reporting-a-vulnerability">Reporting a vulnerability</h2>
+<p><strong>Do not open a public issue.</strong> Use GitHub's private vulnerability reporting
+(Security → Report a vulnerability) on this repository.</p>
+<p>Please include the version, the command you ran, and a minimal reproduction.</p>
+<p>We will acknowledge within 3 working days and aim to ship a fix or a documented
+mitigation within 30 days for anything rated high or critical.</p>
+<h2 id="supported-versions">Supported versions</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Supported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Version"><code>main</code> (0.1.x)</td>
+<td data-label="Supported">yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>There is no published release yet, so fixes land on <code>main</code>. Pre-1.0, only the
+latest minor line receives them.</p>
+<h2 id="threat-model">Threat model</h2>
+<p>What RaceGuard assumes, so you know where the boundary is.</p>
+<p><strong>Trusted:</strong> the machine it runs on, the Docker daemon it talks to, and the
+<code>raceguard.yaml</code> in the repository being scanned.</p>
+<p><strong>Untrusted:</strong> the application source under analysis, its SQL, its migrations,
+and any response body it returns.</p>
+<h3 id="where-the-untrusted-code-actually-runs">Where the untrusted code actually runs</h3>
+<ul>
+<li><strong><code>mode: container</code> (the default).</strong> The application runs with all
+capabilities dropped, <code>no-new-privileges</code>, a read-only root filesystem, a
+small <code>noexec,nosuid</code> tmpfs, memory and CPU quotas, and no host mount of your
+source. Only a generated instrumentation shim is mounted, read-only, from a
+temporary directory.</li>
+<li><strong><code>mode: inprocess</code>.</strong> The application is <strong>imported into the RaceGuard
+process</strong>. This is strictly less safe and exists only because it makes the
+editor loop usable. RaceGuard prints that warning once per run. Do not use it
+on a repository you do not control.</li>
+</ul>
+<p>Migrations (<code>app.migrate</code>) and your test suite (<code>app.test_command</code>) are shell
+commands from the config, executed on the host in both modes. Treat a
+<code>raceguard.yaml</code> from an untrusted source the way you would treat a Makefile
+from one.</p>
+<h3 id="denial-of-service-by-construction">Denial of service, by construction</h3>
+<p>RaceGuard is a load generator. The governor is mandatory, not a setting: a
+global concurrency ceiling, minimum spacing between trials, a hard per-run
+request budget, an outbound token bucket, and backpressure that stops on 429 or
+503 and honours <code>Retry-After</code>.</p>
+<p>Before any run it verifies the resolved database URL belongs to an ephemeral
+instance it created. <code>--allow-external-target</code> requires typing the host name to
+confirm, and even then the concurrency ceiling drops and amplification is
+disabled.</p>
+<h3 id="secrets">Secrets</h3>
+<p>Environment interpolation resolves at load time and resolved values never enter
+run artifacts under <code>.raceguard/runs/</code>. Header values matching a credential
+pattern are redacted before serialisation and response bodies are truncated,
+because those folders get pasted into issues.</p>
+<p>An undefined environment variable is an error rather than an empty string:
+substituting <code>&quot;&quot;</code> silently produces an unauthenticated request that 401s, after
+which the run would report &quot;not reproduced&quot;, which would be a lie.</p>
+<h2 id="out-of-scope">Out of scope</h2>
+<ul>
+<li>Findings from running RaceGuard against deliberately malicious source in
+<code>inprocess</code> mode. That is documented as unsafe; use container mode.</li>
+<li>Resource exhaustion caused by raising the governor limits yourself.</li>
+<li>The deliberately vulnerable reference application in <code>examples/shop</code>. Its
+race conditions are the point.</li>
+</ul>
+</article>
+<p class="turn"><a class="next" href="/docs/contributing.html"><span>Next</span>Contributing</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/SECURITY.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

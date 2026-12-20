@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/security.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandbox and limits | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Sandbox and limits.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html">Recognised guards</a>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html" aria-current="page">Sandbox and limits</a>
+      <ul><li><a href="#container-mode-the-default">Container mode, the default</a></li><li><a href="#inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</a></li><li><a href="#the-governor-is-not-optional">The governor is not optional</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#supply-chain">Supply chain</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="security-and-the-sandbox">Security and the sandbox</h1>
+<p>RaceGuard executes other people's code and other people's SQL. That is a design
+constraint from the first commit, not a hardening pass at the end.</p>
+<h2 id="container-mode-the-default">Container mode, the default</h2>
+<p>The application under test runs with:</p>
+<ul>
+<li>no capabilities (<code>--cap-drop ALL</code>, <code>--security-opt no-new-privileges</code>),</li>
+<li>a read-only root filesystem with a small writable tmpfs,</li>
+<li>memory and CPU quotas,</li>
+<li>no mount of your source: the app runs from the image built from its
+Dockerfile, and only a generated timing shim is mounted, read-only,</li>
+<li>a port published on loopback only,</li>
+<li>a wall-clock kill,</li>
+<li>a label <code>raceguard.run=&lt;id&gt;</code> so cleanup is a label filter rather than a name
+guess.</li>
+</ul>
+<h2 id="inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</h2>
+<p><code>inprocess</code> imports the application under test into the RaceGuard process. It
+exists because it drops boot cost from roughly ten seconds to under one, which
+is what makes the editor loop usable, and it cannot reproduce races that depend
+on more than one process.</p>
+<p>The warning is printed <strong>once per run</strong>, not buried here. Anyone running
+RaceGuard against a repository they do not control should use container mode.</p>
+<p><strong>The MCP server always verifies in <code>inprocess</code> mode</strong>, whatever
+<code>raceguard.yaml</code> says, so <code>verify_handler</code> runs the project's code as the user
+running the server. Over HTTP it needs a token with the <code>verify</code> scope. Pass
+<code>--no-verify</code> to turn it off when the project is not yours.</p>
+<h2 id="the-governor-is-not-optional">The governor is not optional</h2>
+<p>RaceGuard fires bursts of concurrent requests in a loop. Pointed at a shared
+environment it will take that environment down, and the tool will be banned
+internally the same afternoon.</p>
+<ul>
+<li><strong>Ownership check.</strong> Before any run, the resolved database URL must be an
+ephemeral instance RaceGuard created. Otherwise it refuses.</li>
+<li><strong><code>--allow-external-target</code> requires typing the host name</strong> to confirm, and
+even then the concurrency ceiling drops to 4 and amplification is disabled.</li>
+<li><strong>Backpressure.</strong> On 429 or 503 the run stops, honours <code>Retry-After</code>, then
+<code>RateLimit-Reset</code>, then exponential backoff with jitter. Continuing to send
+while limited is what gets integrations banned.</li>
+<li><strong>Advertised limits are respected.</strong> If the target advertises a limit below
+the configured concurrency, the target is refused with the reason.</li>
+</ul>
+<h2 id="secrets">Secrets</h2>
+<p>Environment interpolation in the config resolves at load time and the resolved
+values never enter run artifacts. Header values matching a credential pattern
+are redacted before serialisation, and response bodies are truncated. Those run
+folders get pasted into issues.</p>
+<p>An undefined environment variable is an <strong>error</strong>, not an empty string.
+Substituting <code>&quot;&quot;</code> silently produces an unauthenticated request that 401s, after
+which the run would report &quot;not reproduced&quot;, which would be a lie.</p>
+<h2 id="supply-chain">Supply chain</h2>
+<p>Pin the PostgreSQL image by digest, pin every dependency with a lock file, and
+enable Dependabot. <code>raceguard doctor</code> warns when the image is pinned only by
+tag, because a moved tag can silently change verification results.</p>
+<p>A tool that people run with Docker access is a tool worth attacking.</p>
+<h2 id="reporting-a-vulnerability">Reporting a vulnerability</h2>
+<p>See the <a href="/docs/security-policy.html">security policy</a>. Do not open a public issue.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/security-policy.html"><span>Next</span>Security policy</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/security.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

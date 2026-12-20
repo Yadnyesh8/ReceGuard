@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<!-- Generated from docs/guards.md by web/build_docs.py. Do not edit. -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recognised guards | RaceGuard docs</title>
+<meta name="description" content="RaceGuard documentation: Recognised guards.">
+<meta name="theme-color" content="#17191a">
+<link rel="icon" href="/mark.svg" type="image/svg+xml">
+<link rel="preload" href="/Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css">
+<script src="/shared.js" type="module"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="/">
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
+    RaceGuard
+  </a>
+  <nav aria-label="Site">
+    <a href="/#proof">Proof</a>
+    <a href="/#races">Use cases</a>
+    <a href="/#ci">CI</a>
+    <a href="/#mcp">MCP</a>
+    <a href="/ai.html">AI code</a>
+    <a href="/docs/" aria-current="page">Docs</a>
+  </nav>
+  <a class="button small" href="/#access">Get access</a>
+</header>
+
+<div class="docs">
+<nav class="pages" id="pages" aria-label="Documentation">
+  <h2>Start</h2>
+  <ul>
+    <li><a href="/docs/">Get started</a>
+    </li>
+    <li><a href="/docs/example.html">The example shop</a>
+    </li>
+  </ul>
+  <h2>Use it</h2>
+  <ul>
+    <li><a href="/docs/cli.html">Commands</a>
+    </li>
+    <li><a href="/docs/configuration.html">Configuration</a>
+    </li>
+    <li><a href="/docs/ci.html">CI</a>
+    </li>
+    <li><a href="/docs/mcp.html">MCP server</a>
+    </li>
+  </ul>
+  <h2>Findings</h2>
+  <ul>
+    <li><a href="/docs/guards.html" aria-current="page">Recognised guards</a>
+      <ul><li><a href="#why-serializable-alone-is-only-partial">Why SERIALIZABLE alone is only partial</a></li><li><a href="#what-happens-with-something-unrecognised">What happens with something unrecognised</a></li><li><a href="#confidence-policy">Confidence policy</a></li></ul>
+    </li>
+    <li><a href="/docs/remediation.html">Fixes</a>
+    </li>
+    <li><a href="/docs/hygiene.html">Hygiene rules</a>
+    </li>
+    <li><a href="/docs/suppression.html">Suppression</a>
+    </li>
+    <li><a href="/docs/reproduction-rate.html">Reproduction rate</a>
+    </li>
+  </ul>
+  <h2>Project</h2>
+  <ul>
+    <li><a href="/docs/security.html">Sandbox and limits</a>
+    </li>
+    <li><a href="/docs/security-policy.html">Security policy</a>
+    </li>
+    <li><a href="/docs/contributing.html">Contributing</a>
+    </li>
+    <li><a href="/docs/changelog.html">Changelog</a>
+    </li>
+  </ul>
+</nav>
+<main id="main">
+<a class="all" href="#pages">All documentation pages</a>
+<article>
+<h1 id="the-recognised-guard-list">The recognised guard list</h1>
+<p>People whose handler was flagged want to know why, and people whose handler was
+not flagged want to know what cleared it. Both answers are here.</p>
+<p>A read-decide-write window is only reported when nothing on the path protects
+it. These are the guards RaceGuard recognises, each named verbatim in
+<code>Finding.guard_found</code>.</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Guard</th>
+<th>How it is detected</th>
+<th>Verdict</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Guard"><code>with_for_update</code></td>
+<td data-label="How it is detected"><code>.with_for_update()</code> anywhere on the read chain</td>
+<td data-label="Verdict">full guard</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>atomic_expression</code></td>
+<td data-label="How it is detected"><code>values()</code> references the same column, e.g. <code>stock=Item.stock - qty</code></td>
+<td data-label="Verdict">full guard</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>on_conflict</code></td>
+<td data-label="How it is detected"><code>on_conflict_do_nothing</code> or <code>on_conflict_do_update</code> on an insert</td>
+<td data-label="Verdict">full guard for <code>duplicate_insert</code></td>
+</tr>
+<tr>
+<td data-label="Guard"><code>raw_for_update</code></td>
+<td data-label="How it is detected"><code>FOR UPDATE</code> inside a <code>text()</code> literal</td>
+<td data-label="Verdict">full guard</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>advisory_lock</code></td>
+<td data-label="How it is detected"><code>pg_advisory_xact_lock</code> or <code>pg_advisory_lock</code> before the read</td>
+<td data-label="Verdict">full guard</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>unique_constraint</code></td>
+<td data-label="How it is detected">a reflected unique index covering the natural key</td>
+<td data-label="Verdict">full guard for <code>duplicate_insert</code></td>
+</tr>
+<tr>
+<td data-label="Guard"><code>version_check</code></td>
+<td data-label="How it is detected">the write's <code>where</code> compares a version or <code>updated_at</code> against a read value</td>
+<td data-label="Verdict">full guard</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>serializable</code></td>
+<td data-label="How it is detected">engine or session <code>isolation_level</code> is SERIALIZABLE or REPEATABLE READ</td>
+<td data-label="Verdict"><strong>partial</strong> unless a retry wrapper is found</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>retry_wrapper</code></td>
+<td data-label="How it is detected">a decorator or context manager catching 40001 and re-issuing</td>
+<td data-label="Verdict">completes the <code>serializable</code> guard</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="why-serializable-alone-is-only-partial">Why SERIALIZABLE alone is only partial</h2>
+<p>PostgreSQL's Serializable Snapshot Isolation detects read-write dependency
+cycles and aborts one transaction with SQLSTATE 40001. It deliberately provides
+<strong>no automatic retry</strong>, because it cannot know what logic produced the
+statements, so the application must re-issue the whole transaction including
+the decision.</p>
+<p>Setting the isolation level and stopping there converts silent data corruption
+into user-visible 500s. That is better, and it is not correct. RaceGuard
+reports it as a partial guard and caps the finding at medium confidence.</p>
+<p>A retry wrapper completes the guard only if it is bounded, backs off, and
+actually re-issues. An <code>except</code> that catches 40001 and continues silently
+discards that transaction's writes, which is a data-loss bug wearing the
+costume of a fix; that is its own hygiene finding,
+<code>swallowed_serialization_failure</code>.</p>
+<h2 id="what-happens-with-something-unrecognised">What happens with something unrecognised</h2>
+<p>If something on the path cannot be identified (a Redis lock, a custom context
+manager, a function chosen at runtime) the finding drops to
+<strong>low</strong> confidence and the unresolved symbol is named in the explanation.</p>
+<p>RaceGuard never claims a handler is guarded by something it could not identify,
+and it never claims it is unguarded either.</p>
+<h2 id="confidence-policy">Confidence policy</h2>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Confidence</th>
+<th>Meaning</th>
+<th>Default CI gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Confidence">high</td>
+<td data-label="Meaning">read, decision and write all linked in one scope, no guard</td>
+<td data-label="Default CI gate">fails the build</td>
+</tr>
+<tr>
+<td data-label="Confidence">medium</td>
+<td data-label="Meaning">the link crosses a call boundary, or a partial guard is present</td>
+<td data-label="Default CI gate">reported, SARIF note level</td>
+</tr>
+<tr>
+<td data-label="Confidence">low</td>
+<td data-label="Meaning">something on the path is unresolvable</td>
+<td data-label="Default CI gate">hidden unless <code>--min-confidence low</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The asymmetry is deliberate: a missed bug costs one bug, a false positive costs
+the tool.</p>
+</article>
+<p class="turn"><a class="next" href="/docs/remediation.html"><span>Next</span>Fixes</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/guards.md">This page on GitHub</a></p>
+</main>
+</div>
+
+<footer>
+  <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
+  <ul>
+    <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
+    <li><a href="/docs/">Documentation</a></li>
+    <li><a href="/docs/configuration.html">Configuration</a></li>
+    <li><a href="/docs/guards.html">Guards it recognises</a></li>
+    <li><a href="/docs/security-policy.html">Security</a></li>
+  </ul>
+</footer>
+</body>
+</html>

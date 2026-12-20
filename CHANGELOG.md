@@ -9,8 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+
+- The Apache-2.0 licence.
+
 ### Added
 
+- Documentation pages on the website, built from the README and `docs/`, with a
+  command reference generated from the CLI and a page on the hygiene rules.
 - The scanner follows calls out of the route body, up to three deep and into
   any scanned module: imported functions, `module.func`, `Class(...).method`,
   `instance.method`, `self.method`, `self.attr.method`, and `Depends(loader)`

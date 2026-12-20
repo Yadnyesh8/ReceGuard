@@ -6,7 +6,7 @@ without leaving the editor. Two transports, one server.
 ## For an editor (stdio)
 
 ```
-pip install "raceguard-cli[harness,mcp]"
+pip install "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"
 raceguard mcp install claude-code --write     # or claude-desktop, cursor, vscode
 ```
 
@@ -27,15 +27,16 @@ export RACEGUARD_MCP_TOKENS="s3cret:verify,readonly-token"
 raceguard mcp serve --transport http --host 0.0.0.0 --port 8765 --project-root /srv/app
 ```
 
-or, scan-only, from the container image, which cannot verify because your app's
+or, scan-only, from a container, which cannot verify because your app's
 dependencies are not in it:
 
 ```
+docker build -t raceguard https://github.com/Yadnyesh8/ReceGuard.git
 docker run --rm -p 8765:8765 \
   -e RACEGUARD_MCP_TRANSPORT=http -e RACEGUARD_MCP_HOST=0.0.0.0 \
   -e RACEGUARD_MCP_TOKENS=s3cret -e RACEGUARD_MCP_ROOT=/src \
   -e RACEGUARD_MCP_VERIFY=false -v "$PWD:/src:ro" \
-  ghcr.io/yadnyesh8/receguard mcp serve
+  raceguard mcp serve
 ```
 
 The endpoints:

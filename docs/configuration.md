@@ -82,6 +82,35 @@ RaceGuard does **not** guess this. An async app handed a sync URL fails at
 import with an error naming `psycopg2`, which points nowhere near the actual
 problem.
 
+## Settings the example leaves out
+
+Everything here has a default, so add a line only to change one.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `app.source_root` | `.` | where `fix --rule missing_rate_limit` writes the limiter |
+| `app.env` | `{}` | extra environment variables for the app under test |
+| `database.template_name` | `rg_template` | name of the migrated database each trial is copied from |
+| `defaults.run_budget_s` | 1800 | wall clock cap for a whole run, across all targets |
+| `governor.refill_per_second` | 20 | sustained outbound request rate |
+| `governor.burst_capacity` | 40 | requests allowed in one burst |
+| `governor.external_concurrency_ceiling` | 4 | concurrency cap when firing at an external target |
+| `hygiene.rules` | all six | which [hygiene rules](hygiene.md) run |
+| `synth.model` | per provider | model name for `claude` or `openai` |
+| `synth.command` | unset | for `provider: command`: a shell command that reads JSON on stdin and prints JSON |
+| `synth.timeout_s` | 60 | seconds to wait for `synth.command` |
+
+Any target can override `concurrency`, `trials`, `mode`, `sync`, `amplify` and
+`amplify_ms`. It can also set `amplify_table`, the table whose first read is
+delayed, when that is not the invariant's own table.
+
+An `invariant` also takes `check_sql` and `params`, `key_columns` for the two
+grouped kinds, `expected_total` for `conservation`, and `limit` for
+`aggregate_limit`.
+
+`provider: claude` needs the `anthropic` package and `provider: openai` needs
+`openai`. Without the package, RaceGuard falls back to the schema.
+
 ## Seeding philosophy
 
 Use the tightest state that can expose the invariant. `stock = 1` with
