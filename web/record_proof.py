@@ -71,6 +71,18 @@ def rounds(dsn: str) -> list[dict]:
         return [rush(base_url, dsn) for _ in range(demo.ROUNDS)]
 
 
+def one_at_a_time(dsn: str) -> str:
+    """Ordinary checkout tests against whatever handler the workspace holds."""
+    with demo.shop_server(dsn) as base_url:
+        tests = Path(__file__).with_name("checkout_test.py")
+        result = subprocess.run(
+            [demo.BIN / "pytest", "-v", "-p", "no:cacheprovider", tests],
+            env=demo.app_env(SHOP_URL=base_url, SHOP_DSN=dsn), capture_output=True, text=True,
+        )  # fmt: skip
+    assert result.returncode == 0, result.stdout + result.stderr
+    return re.search(r"\d+ passed", result.stdout).group()
+
+
 def verify() -> list[dict]:
     """Both phases against the vulnerable handler, and the HTML report of them."""
     raceguard = demo.BIN / "raceguard"
@@ -121,6 +133,7 @@ def main() -> None:
     demo.prepare_workspace()
     vulnerable = (demo.WORKSPACE / ORDERS).read_text()
     with demo.postgres() as dsn:
+        tests = one_at_a_time(dsn)
         before = rounds(dsn)
         verdicts = verify()
         applied = subprocess.run(
@@ -139,6 +152,7 @@ def main() -> None:
         "version": __version__,
         "machine": f"{platform.system()} {platform.machine()}",
         "buyers": BUYERS,
+        "tests": tests,
         "before": before,
         "after": after,
         "verify": verdicts,

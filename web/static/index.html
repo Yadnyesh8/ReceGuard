@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RaceGuard: find, prove and fix race conditions in Python APIs</title>
 <meta name="description" content="RaceGuard finds read-then-write races in FastAPI handlers, proves them with real concurrent requests against PostgreSQL, and writes the patch. Runs in CI and over MCP.">
-<meta name="theme-color" content="#250f0a">
+<meta name="theme-color" content="#17191a">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="preload" href="Ribes-Black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="Lineal-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script src="app.js" type="module"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="gantry">
+<header class="top">
   <a class="brand" href="#top">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 10h9M22 10h7M3 22h9M17 4v24"/></svg>
+    <svg viewBox="4 4 24 24" aria-hidden="true"><rect class="one" x="4" y="10.5" width="11" height="11" rx="2.5"/><rect x="18" y="4" width="10" height="10" rx="2.5"/><rect x="18" y="18" width="10" height="10" rx="2.5"/></svg>
     RaceGuard
   </a>
   <nav aria-label="Page">
@@ -24,6 +24,7 @@
     <a href="#races">Use cases</a>
     <a href="#ci">CI</a>
     <a href="#mcp">MCP</a>
+    <a href="ai.html">AI code</a>
   </nav>
   <a class="button small" href="#access">Get access</a>
 </header>
@@ -31,26 +32,61 @@
 <main id="main">
 
 <section class="hero" id="top">
-  <svg id="track" aria-hidden="true"></svg>
-  <div class="infield">
-    <h1>One left. <span>Sold twice.</span></h1>
-    <div class="briefing">
-      <p>Ten buyers reach checkout together and two of them get the last item. RaceGuard finds handlers like that in your Python API, proves the race on a real PostgreSQL, and writes the patch.</p>
-      <a class="button" href="#access">Get MCP access</a>
+  <h1>One left. <span>Sold twice.</span></h1>
+  <div class="briefing">
+    <p>Two buyers read the same stock before either one writes. RaceGuard finds handlers like that in your Python API, proves the race on a real PostgreSQL, and writes the patch.</p>
+    <a class="button" href="#access">Get MCP access</a>
+  </div>
+  <div class="stage">
+    <div class="switch" role="group" aria-label="Play the two versions">
+      <button type="button" data-scene="before" aria-pressed="true">As written</button>
+      <button type="button" data-scene="after" aria-pressed="false">With the patch</button>
     </div>
-    <div class="replay">
-      <div class="switch" role="group" aria-label="Replay a recorded round">
-        <button type="button" data-run="before" aria-pressed="true">As written</button>
-        <button type="button" data-run="after" aria-pressed="false">With the patch</button>
+      <div class="scene" id="before" role="img" aria-label="Stock is 1. Buyer A and buyer B both read 1, both pass the check, and both write 0. One item is sold twice.">
+        <i class="strip" style="--r:1"></i>
+        <i class="strip row" style="--r:2"></i>
+        <i class="strip" style="--r:3"></i>
+        <p class="who" style="--r:1">Buyer A</p>
+        <p class="who" style="--r:2">Database</p>
+        <p class="who" style="--r:3">Buyer B</p>
+        <div class="tile value" style="--r:2;--c:1;--t:0s;--dx:0;--dy:0;z-index:5"><b>1</b><span>in stock</span></div>
+        <div class="tile value" style="--r:1;--c:1;--t:0.8s;--dx:0;--dy:1;z-index:4"><b>1</b><span>read</span></div>
+        <div class="tile value" style="--r:3;--c:1;--t:1.3s;--dx:0;--dy:-1;z-index:4"><b>1</b><span>the same 1</span></div>
+        <div class="tile check" style="--r:1;--c:2;--t:2.0s;--dx:-1;--dy:0;z-index:3"><b>1 ≥ 1</b><span>passes</span></div>
+        <div class="tile check" style="--r:3;--c:2;--t:2.4s;--dx:-1;--dy:0;z-index:3"><b>1 ≥ 1</b><span>passes too</span></div>
+        <p class="note" style="--r:2;--c:2;--t:2.0s">still 1</p>
+        <div class="tile zero" style="--r:1;--c:3;--t:3.1s;--dx:-1;--dy:0;z-index:2"><b>0</b><span>write</span></div>
+        <div class="tile zero" style="--r:2;--c:3;--t:3.6s;--dx:0;--dy:-1;z-index:1"><b>0</b><span>in stock</span></div>
+        <div class="tile zero" style="--r:3;--c:3;--t:3.9s;--dx:-1;--dy:0;z-index:2"><b>0</b><span>write again</span></div>
+        <div class="tile zero late" style="--r:2;--c:3;--t:4.4s;--dx:0;--dy:1;z-index:1"><b>0</b><span>in stock</span></div>
+        <div class="tile sold" style="--r:1;--c:4;--t:4.7s;--dx:-1;--dy:0;z-index:1"><b>200</b><span>sold</span></div>
+        <div class="tile sold" style="--r:3;--c:4;--t:5.1s;--dx:-1;--dy:0;z-index:1"><b>200</b><span>sold again</span></div>
+        <p class="note" style="--r:2;--c:4;--t:5.6s">2 orders, 1 item</p>
       </div>
-      <p class="clock"><output id="sold">Sold 2 of 1</output> <span id="clock">14.9 ms</span></p>
-      <p class="fine">A recorded round, slowed 150 times. Each lane is one real request, and it reaches the line when its response came back.</p>
-    </div>
+      <div class="scene" id="after" role="img" aria-label="Stock is 1. Buyer A checks and writes in one UPDATE that locks the row. Buyer B waits, then finds 0 and is refused. One item is sold once." hidden>
+        <i class="strip" style="--r:1"></i>
+        <i class="strip row" style="--r:2"></i>
+        <i class="strip" style="--r:3"></i>
+        <p class="who" style="--r:1">Buyer A</p>
+        <p class="who" style="--r:2">Database</p>
+        <p class="who" style="--r:3">Buyer B</p>
+        <div class="tile value" style="--r:2;--c:1;--t:0s;--dx:0;--dy:0;z-index:5"><b>1</b><span>in stock</span></div>
+        <div class="tile value" style="--r:1;--c:1;--t:0.8s;--dx:0;--dy:1;z-index:4"><b>1</b><span>read</span></div>
+        <div class="tile check fused" style="--r:1;--c:2;--t:1.4s;--dx:-1;--dy:0;z-index:3"><b>1 ≥ 1</b><span>passes</span></div>
+        <div class="tile zero fused" style="--r:1;--c:3;--t:2.0s;--dx:-1;--dy:0;z-index:2"><b>0</b><span>write</span></div>
+        <p class="note" style="--r:2;--c:2;--t:1.0s">locked by A</p>
+        <div class="tile wait" style="--r:3;--c:1"><span>waits for the lock</span></div>
+        <div class="tile zero" style="--r:2;--c:3;--t:2.6s;--dx:0;--dy:-1;z-index:1"><b>0</b><span>in stock</span></div>
+        <div class="tile sold" style="--r:1;--c:4;--t:3.1s;--dx:-1;--dy:0;z-index:1"><b>200</b><span>sold</span></div>
+        <div class="tile zero" style="--r:3;--c:3;--t:3.5s;--dx:0;--dy:-1;z-index:0"><b>0</b><span>read</span></div>
+        <div class="tile refused" style="--r:3;--c:4;--t:4.1s;--dx:-1;--dy:0;z-index:0"><b>409</b><span>sold out</span></div>
+        <p class="note" style="--r:2;--c:4;--t:4.6s">1 order, 1 item</p>
+      </div>
   </div>
 </section>
 
 <section class="proof" id="proof">
-  <h2>It passes review because the bug sits between two lines.</h2>
+  <h2>The bug sits between two lines.</h2>
   <div class="compare">
     <article>
       <h3>As written</h3>
@@ -80,7 +116,7 @@
       <p class="verdict"><strong data-fill="after">0 of 20</strong> rounds sold the item twice.</p>
     </article>
   </div>
-  <p class="aside">Each column is a round of ten buyers, and each block is a unit sold from a stock of one. Plain HTTP, no delay added. The rate moves a little between recordings: two earlier ones on the same laptop gave 19 of 20 before the patch and 0 of 20 after. <a href="proof.json">Raw recording</a></p>
+  <p class="aside">Now with ten buyers at once, for real. Each column is a round, and each block is a unit sold from a stock of one. Plain HTTP, no delay added. The rate moves a little between recordings: two earlier ones on the same laptop gave 19 of 20 before the patch and 0 of 20 after. <a href="proof.json">Raw recording</a></p>
 
   <div class="evidence">
     <a class="sheet" href="report.html"><img src="report.png" width="2200" height="1936" loading="lazy" alt="RaceGuard's HTML report for the purchase target. Verdict: violated, 7 of 7 trials, with the SQL check and each trial's status codes."></a>
@@ -99,11 +135,11 @@
 <section class="races" id="races">
   <div class="cases">
     <div class="lanes" role="tablist" aria-label="Use cases" aria-orientation="vertical">
-      <button role="tab" id="tab-0" aria-controls="case" aria-selected="true" data-finding="45c7c4782e8a"><b>1</b><span>The last item is sold twice<small>Checkout</small></span></button>
-      <button role="tab" id="tab-1" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="4fa89a1ab464"><b>2</b><span>A balance is spent twice<small>Wallet transfer</small></span></button>
-      <button role="tab" id="tab-2" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="e0bf8fc563cd"><b>3</b><span>A one-use coupon works again<small>Promotions</small></span></button>
-      <button role="tab" id="tab-3" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="19a396a20ade"><b>4</b><span>One email gets two accounts<small>Sign-up</small></span></button>
-      <button role="tab" id="tab-4" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="8fd7a658cbe0"><b>5</b><span>A full team takes one more<small>Seat limits</small></span></button>
+      <button role="tab" id="tab-0" aria-controls="case" aria-selected="true" data-finding="45c7c4782e8a"><span>The last item is sold twice<small>Checkout</small></span></button>
+      <button role="tab" id="tab-1" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="4fa89a1ab464"><span>A balance is spent twice<small>Wallet transfer</small></span></button>
+      <button role="tab" id="tab-2" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="e0bf8fc563cd"><span>A one-use coupon works again<small>Promotions</small></span></button>
+      <button role="tab" id="tab-3" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="19a396a20ade"><span>One email gets two accounts<small>Sign-up</small></span></button>
+      <button role="tab" id="tab-4" aria-controls="case" aria-selected="false" tabindex="-1" data-finding="8fd7a658cbe0"><span>A full team takes one more<small>Seat limits</small></span></button>
     </div>
     <h2>Five endpoints in one small shop. Same mistake.</h2>
     <div class="case" role="tabpanel" id="case" aria-labelledby="tab-0" tabindex="0">
@@ -153,6 +189,7 @@ jobs:
   <div class="install">
     <div class="what">
       <h2>Your agent runs it on your code.</h2>
+      <p>Assistants write this bug too, and ordinary tests still pass. <a href="ai.html">See why AI misses it</a></p>
     <table class="tools">
       <caption>What your agent can call</caption>
       <tbody>
@@ -197,7 +234,6 @@ jobs:
 </section>
 
 <section class="access" id="access">
-  <div class="band" aria-hidden="true"></div>
   <div class="start">
     <div class="pitch">
       <h2>Try it before you install it.</h2>
@@ -205,29 +241,29 @@ jobs:
       <p>It can't see your code, and it doesn't run the proof step. Use the local install for both.</p>
     </div>
 
-    <div class="bib" id="bib">
-      <div class="paper">
+    <div class="pass">
+      <div class="entry">
         <form id="entry">
           <h3 id="entry-title">Create an account</h3>
           <label>Email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
           <label>Password<input name="password" type="password" autocomplete="new-password" required minlength="10" maxlength="200" aria-describedby="password-help"></label>
           <p class="fine" id="password-help">At least 10 characters. There is no password reset yet, so save it.</p>
           <p class="error" role="alert" id="entry-error"></p>
-          <button class="button dark" id="entry-submit">Create account</button>
+          <button class="button" id="entry-submit">Create account</button>
           <button class="link" type="button" id="entry-switch">I already have an account</button>
         </form>
         <div id="runner" hidden>
-          <p class="number" id="number">1</p>
+          <h3>Signed in</h3>
           <p id="email"></p>
           <button class="link" type="button" id="logout">Sign out</button>
         </div>
       </div>
       <div class="stub">
-        <p id="stub-empty">Your MCP token prints here.</p>
+        <p id="stub-empty">Your MCP token appears here.</p>
         <div id="stub-token" hidden>
           <code id="token"></code>
           <div class="stub-actions">
-            <button class="button dark small" type="button" id="token-copy">Copy token</button>
+            <button class="button small" type="button" id="token-copy">Copy token</button>
             <button class="link" type="button" id="rotate">Replace token</button>
           </div>
           <p class="fine" id="token-note"></p>
@@ -258,6 +294,7 @@ jobs:
 <footer>
   <p class="creed">RaceGuard never tells you a handler is safe. It tells you what it reproduced, and under which conditions.</p>
   <ul>
+    <li><a href="ai.html">Why AI misses this</a></li>
     <li><a href="https://github.com/Yadnyesh8/ReceGuard">Source on GitHub</a></li>
     <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/configuration.md">Configuration</a></li>
     <li><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/guards.md">Guards it recognises</a></li>

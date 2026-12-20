@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import html
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -113,3 +115,21 @@ def test_the_page_quotes_what_was_recorded() -> None:
     assert len(proof["verify"]) == 2
     for verdict in proof["verify"]:
         assert f"{verdict['violating_trials']} of {verdict['usable_trials']}" in page
+
+
+def test_the_ai_page_quotes_what_was_recorded() -> None:
+    web = Path(__file__).parent.parent / "web"
+    page = (web / "static" / "ai.html").read_text()
+    proof = json.loads((web / "static" / "proof.json").read_text())
+    assert f"<em>{proof['tests']}</em>" in page
+    amplified, plain = (f"{v['violating_trials']} of {v['usable_trials']}" for v in proof["verify"])
+    assert f"Broken in {amplified} trials" in page and f"in {plain} without" in page
+    assert f"Sold twice, {plain}<" in page
+    oversell = next(f for f in proof["agent"]["scan"]["findings"] if f["route"] == "POST /orders")
+    read, decide, write = (
+        oversell[f"{s}_site"]["start_line"] for s in ("read", "decision", "write")
+    )
+    assert f"Read on line {read}, decision on line {decide}, write on line {write}" in page
+    source = (web / "checkout_test.py").read_text().splitlines()
+    for number, line in re.findall(r'<span data-n="(\d+)">(.*)</span>', page):
+        assert source[int(number) - 1] == html.unescape(line)

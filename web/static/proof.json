@@ -3,6 +3,7 @@
  "version": "0.1.0",
  "machine": "Darwin arm64",
  "buyers": 10,
+ "tests": "3 passed",
  "before": [
   {
    "accepted": 2,
