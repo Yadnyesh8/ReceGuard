@@ -1,0 +1,2 @@
+fastmcp>=4.2,<5
+raceguard-cli[mcp] @ https://github.com/Yadnyesh8/ReceGuard/archive/refs/heads/main.tar.gz

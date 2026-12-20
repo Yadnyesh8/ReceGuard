@@ -210,7 +210,7 @@ def _gate(result: CIResult, options: CIOptions, baseline: Baseline | None) -> No
         if baseline is not None and baseline.contains(finding):
             result.baselined.append(finding)
             continue
-        if result.changed_only and finding.read_site.file not in result.changed_files:
+        if result.changed_only and not (finding.files & result.changed_files):
             result.out_of_diff.append(finding)
             continue
         result.gated.append(finding)
@@ -344,7 +344,7 @@ def targets_in_diff(config: Config, findings, touched: set[str]) -> list[str]:
     """
     if not touched:
         return []
-    changed_routes = {f.route for f in findings if f.read_site.file in touched and f.route}
+    changed_routes = {f.route for f in findings if f.files & set(touched) and f.route}
     selected: list[str] = []
     for target in config.targets:
         if changed_routes.intersection(target.routes):

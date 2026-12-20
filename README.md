@@ -48,6 +48,7 @@ pip install "raceguard-cli[harness]"
 cd examples/shop
 pip install -e .                      # the app under test: its migrations run on your machine
 raceguard scan .                      # static, no Docker, milliseconds
+raceguard fix                         # a diff per finding, writes nothing, needs no config
 raceguard verify --target purchase    # boots PostgreSQL, fires real requests
 raceguard fix --target purchase       # prints a diff, writes nothing
 ```
@@ -100,6 +101,18 @@ docker run --rm -v "$PWD:/src:ro" -w /src ghcr.io/yadnyesh8/receguard scan .
 The image runs `scan`, `ci` without `--verify`, and a scan-only MCP server.
 `verify` is not supported from inside it: the migrate command needs your app's
 own tools, which are not in the image. Install with the `harness` extra instead.
+
+### In one command
+
+```bash
+raceguard adopt
+```
+
+Scans, records today's findings in `.raceguard/baseline.json` so the first
+build is green and only new windows block, writes
+`.github/workflows/raceguard.yml` (or prints the GitLab include), and prints
+the pre-commit snippet. It creates files and never overwrites one. Everything
+below is what it sets up, for when you want to do it by hand.
 
 ### In CI
 
@@ -183,6 +196,20 @@ A window is only a finding if nothing on the path protects it. RaceGuard
 recognises `with_for_update`, atomic expressions in `values()`, `ON CONFLICT`,
 `FOR UPDATE` inside raw SQL, advisory locks, a covering unique constraint, a
 version check in the `WHERE` clause, and SERIALIZABLE isolation.
+
+A row lock, an atomic `UPDATE` and a version check guard the table they name
+and nothing else. A `FOR UPDATE` on `accounts` does not clear a window on
+`items` in the same handler; that is reported at medium confidence with the
+other guard named.
+
+The window does not have to be in the route body. Calls are followed up to
+three deep into your own modules: service functions, service classes,
+repositories held on `self`, and `Depends` loaders. Those findings are medium
+confidence and point at the handler-side call, naming the file the SQL is in.
+Inherited methods, calls on an abstract base or Protocol (followed into the
+classes that implement it), and first-party modules outside the scanned
+directory are all followed. Not followed: a callable chosen at runtime
+(`getattr(obj, name)()`, a dict of handlers) and third-party packages.
 
 SERIALIZABLE **without a retry wrapper is a partial guard, not a guard.** It
 converts silent data corruption into user-visible 500s, which is better but not

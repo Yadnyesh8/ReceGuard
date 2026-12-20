@@ -20,7 +20,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import libcst as cst
-from libcst.metadata import MetadataWrapper, PositionProvider
 
 from .. import __version__ as TOOL_VERSION
 from ..contracts import Confidence, Finding, ScanResult
@@ -30,7 +29,8 @@ from .matchers import (
     GUARD_SERIALIZABLE,
     is_isolation_serializable,
 )
-from .routes import collect_routes, compose_route
+from .project import ProjectIndex
+from .routes import _decorator_name, collect_routes, compose_route
 from .rules import RuleContext, all_rules
 from .suppress import (
     ConfigSuppression,
@@ -132,20 +132,38 @@ class ParseCache:
             return None
         try:
             data = json.loads(entry.read_text())
-            return [Finding.model_validate(item) for item in data]
+            # A file's findings also depend on every helper module the
+            # analysis followed a call into. Any of them changing is a miss.
+            for dep, digest in data["deps"].items():
+                if _file_digest(Path(dep)) != digest:
+                    return None
+            return [Finding.model_validate(item) for item in data["findings"]]
         except Exception:
             return None
 
-    def put(self, source: str, path: Path, findings: list[Finding]) -> None:
+    def put(self, source: str, path: Path, findings: list[Finding], deps: Iterable[Path]) -> None:
         if self.directory is None:
             return
         entry = self.directory / f"{self._key(source, path)}.json"
         try:
             entry.write_text(
-                json.dumps([f.model_dump(mode="json") for f in findings]), encoding="utf-8"
+                json.dumps(
+                    {
+                        "deps": {d.as_posix(): _file_digest(d) for d in deps},
+                        "findings": [f.model_dump(mode="json") for f in findings],
+                    }
+                ),
+                encoding="utf-8",
             )
         except OSError:  # pragma: no cover - cache is best effort
             pass
+
+
+def _file_digest(path: Path) -> str:
+    try:
+        return hashlib.sha1(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
 
 
 # --------------------------------------------------------------------------
@@ -308,7 +326,18 @@ def scan(
 
     root = options.root or Path.cwd()
     cache = ParseCache(options.cache_dir)
-    files = iter_python_files(paths, options.excludes)
+    targets = iter_python_files(paths, options.excludes)
+    files = targets
+    if options.root is not None:
+        # Asked about three staged files, the answer still depends on the
+        # project: where a call lands, what the models are, and which route
+        # reaches a service file that has no route of its own. Analyse the
+        # tree, report what touches the files that were asked about.
+        seen = {p.resolve() for p in targets}
+        files = targets + [
+            p for p in iter_python_files([root], options.excludes) if p.resolve() not in seen
+        ]
+    wanted = {_relative(p, root) for p in targets}
 
     findings: list[Finding] = []
     suppressed: list[Finding] = []
@@ -321,13 +350,17 @@ def scan(
     global_models = _collect_model_facts(files)
     # A file's findings also depend on what other files say about it: its
     # models, and the include_router prefix that composes its routes.
-    cache.salt = _facts_digest(global_models, external_prefixes)
+    # ...and on which modules exist at all, since that decides where a call lands.
+    index = ProjectIndex(files, root)
+    cache.salt = _facts_digest(global_models, external_prefixes, index.module_names())
 
     for path in files:
+        asked = _relative(path, root) in wanted
         try:
             source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as exc:
-            errors.append(f"{path}: {exc}")
+            if asked:
+                errors.append(f"{path}: {exc}")
             continue
 
         # Pass 0: bail out on files with no route decorator at all.
@@ -339,20 +372,28 @@ def scan(
             file_findings = cached
         else:
             try:
-                file_findings = _scan_source(source, path, root, external_prefixes, global_models)
+                index.touched.clear()
+                file_findings = _scan_source(
+                    source, path, root, external_prefixes, global_models, index
+                )
             except cst.ParserSyntaxError as exc:
-                errors.append(f"{path}: could not parse: {exc}")
+                if asked:
+                    errors.append(f"{path}: could not parse: {exc}")
                 continue
             except Exception as exc:  # pragma: no cover - defensive
-                errors.append(f"{path}: scanner error: {exc!r}")
+                if asked:
+                    errors.append(f"{path}: scanner error: {exc!r}")
                 continue
-            cache.put(source, path, file_findings)
+            deps = [index.path_of(name) for name in index.touched]
+            cache.put(source, path, file_findings, [d for d in deps if d and d != path])
 
         inline, problems = parse_inline(source, strict=options.strict_suppressions)
-        for problem in problems:
+        for problem in problems if asked else []:
             errors.append(f"{path}: {problem}")
 
         for finding in file_findings:
+            if not (finding.files & wanted):
+                continue
             entry = _suppression_for(finding, inline, options.config_suppressions)
             if entry is not None:
                 finding.suppressed = True
@@ -368,7 +409,7 @@ def scan(
 
     return ScanResult(
         findings=findings,
-        files_scanned=len(files),
+        files_scanned=len(targets),
         duration_s=round(time.perf_counter() - started, 4),
         suppressed=suppressed if options.show_suppressed else [],
         errors=errors,
@@ -381,13 +422,17 @@ def _scan_source(
     root: Path,
     external_prefixes: dict[str, str],
     global_models: ModuleFacts | None = None,
+    index: ProjectIndex | None = None,
 ) -> list[Finding]:
-    module = cst.parse_module(source)
-    wrapper = MetadataWrapper(module, unsafe_skip_copy=True)
-    positions = wrapper.resolve(PositionProvider)
-    tree = wrapper.module
-
     module_name = _module_name(path, root)
+    index = index or ProjectIndex([path], root)
+    # One parse per file: the tree the handlers come from is the tree the
+    # index resolves this module's own helpers in.
+    info = index.load(module_name)
+    if info is None or info.path != path:
+        info = index.load_source(module_name, path, source)
+    tree, positions = info.tree, info.positions
+
     collector = collect_routes(tree, module_name)
 
     fact_visitor = ModuleFactVisitor()
@@ -402,8 +447,6 @@ def _scan_source(
         for table, keys in global_models.unique_keys.items():
             facts.unique_keys.setdefault(table, []).extend(keys)
 
-    helper_bodies = _collect_helper_bodies(tree, {h.name for h in collector.handlers if h.routes})
-
     source_lines = source.splitlines()
     rel = _relative(path, root)
     rules = all_rules()
@@ -412,10 +455,16 @@ def _scan_source(
     for handler in collector.handlers:
         if not handler.routes:
             continue
-        analysis = analyze_handler(handler.node, positions, facts.local_functions, helper_bodies)
+        owner = handler.qualname.rsplit(":", 1)[-1].rpartition(".")[0] or None
+        analysis = analyze_handler(handler.node, positions, index, module_name, owner)
         _promote_helper_writes(analysis, facts)
 
-        if facts.serializable:
+        # The engine is configured wherever the session comes from, which is
+        # rarely this file: ask whether one is within reach of the code this
+        # handler actually runs.
+        reached = {module_name, *(h.module for h in analysis.helpers.values())}
+        serializable = facts.serializable or index.engine_serializable(reached)
+        if serializable:
             analysis.guards.add(GUARD_SERIALIZABLE)
 
         # A retry wrapper reaches this handler if the handler wears it, or if
@@ -423,10 +472,18 @@ def _scan_source(
         # contains the loop.
         decorated = set(handler.decorators)
         for name in analysis.inlined_helpers:
-            helper_node = helper_bodies.get(name)
-            if helper_node is not None:
-                decorated |= {_decorator_base(d) for d in helper_node.decorators}
-        if analysis.has_retry_wrapper or (decorated & facts.retry_functions):
+            decorated |= {_decorator_base(d) for d in analysis.helpers[name].node.decorators}
+        # ...or the wrapper is imported, as a shared `@retry_on_conflict` is.
+        worn = [(module_name, name) for name in handler.decorators]
+        for name in analysis.inlined_helpers:
+            helper = analysis.helpers[name]
+            worn += [(helper.module, _decorator_name(d)) for d in helper.node.decorators]
+        imported_retry = any(
+            _contains_retry(target.node)
+            for module, name in worn
+            for target, _ in index.resolve_call(module, name)
+        )
+        if analysis.has_retry_wrapper or imported_retry or (decorated & facts.retry_functions):
             analysis.has_retry_wrapper = True
             analysis.guards.add(GUARD_RETRY_WRAPPER)
 
@@ -438,7 +495,7 @@ def _scan_source(
             source_lines=source_lines,
             table_of_model=facts.table_of_model,
             unique_keys=facts.unique_keys,
-            module_serializable=facts.serializable,
+            module_serializable=serializable,
             module_retry_wrapper=analysis.has_retry_wrapper,
         )
         # Order matters: the specific patterns claim their (read, write) pairs
@@ -487,15 +544,6 @@ def _decorator_base(dec: cst.Decorator) -> str:
     return ""
 
 
-def _collect_helper_bodies(tree: cst.Module, handler_names: set[str]) -> dict[str, cst.FunctionDef]:
-    """Module level functions that are not themselves routes."""
-    bodies: dict[str, cst.FunctionDef] = {}
-    for statement in tree.body:
-        if isinstance(statement, cst.FunctionDef) and statement.name.value not in handler_names:
-            bodies[statement.name.value] = statement
-    return bodies
-
-
 def _collect_model_facts(files: Sequence[Path]) -> ModuleFacts:
     """One pass over every file for model -> table names and unique keys."""
     facts = ModuleFacts()
@@ -519,12 +567,13 @@ def _collect_model_facts(files: Sequence[Path]) -> ModuleFacts:
     return facts
 
 
-def _facts_digest(facts: ModuleFacts, prefixes: dict[str, str]) -> str:
+def _facts_digest(facts: ModuleFacts, prefixes: dict[str, str], modules: list[str]) -> str:
     payload = json.dumps(
         {
             "tables": sorted(facts.table_of_model.items()),
             "unique": sorted((t, sorted(k)) for t, k in facts.unique_keys.items()),
             "prefixes": sorted(prefixes.items()),
+            "modules": modules,
         },
         sort_keys=True,
     )

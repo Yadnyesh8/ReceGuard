@@ -89,7 +89,7 @@ class Site:
     # Visit order, not file order. A helper defined above the handler holds a
     # write whose LINE precedes the read but whose EXECUTION follows it, so
     # every ordering check in the rules uses seq and never line.
-    seq: float = 0.0
+    seq: tuple = ()
 
 
 # --------------------------------------------------------------------------
@@ -279,6 +279,11 @@ def guards_on_call(call: cst.Call) -> set[str]:
     for inner in collect_calls(call):
         name = dotted(inner.func)
         tail = name.rsplit(".", 1)[-1]
+        # session.get(Item, id, with_for_update=True), session.refresh(...)
+        for arg in inner.args:
+            if arg.keyword is not None and arg.keyword.value == "with_for_update":
+                if not (isinstance(arg.value, cst.Name) and arg.value.value in {"False", "None"}):
+                    found.add(GUARD_WITH_FOR_UPDATE)
         if tail == "with_for_update":
             found.add(GUARD_WITH_FOR_UPDATE)
         if tail in {"on_conflict_do_nothing", "on_conflict_do_update"}:

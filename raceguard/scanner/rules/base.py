@@ -10,13 +10,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ...contracts import CodeSpan, Confidence, Finding, Pattern
+from ...contracts import CodeSpan, Confidence, Finding, Origin, Pattern
 from ..dataflow import Decision, HandlerAnalysis, Write
 from ..matchers import (
     FULL_GUARDS,
+    GUARD_ADVISORY_LOCK,
     GUARD_SERIALIZABLE,
     Site,
 )
+from ..project import Helper
 from ..routes import HandlerInfo
 
 
@@ -31,9 +33,12 @@ class RuleContext:
     unique_keys: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
     module_serializable: bool = False
     module_retry_wrapper: bool = False
-    # (read line, write line) pairs already explained by a specific pattern.
-    # ``lost_update`` is the fallback and must not restate them.
-    claimed: set[tuple[int, int]] = field(default_factory=set)
+    # (read, write) statement pairs already explained by a specific pattern.
+    # ``lost_update`` is the fallback and must not restate them. Keyed by
+    # execution position without the tie-break, so two sites on one line
+    # (`execute(select(...)).scalar_one()`) are one statement, while statements
+    # inside a cross-file helper, which all REPORT the same line, stay apart.
+    claimed: set[tuple[tuple, tuple]] = field(default_factory=set)
 
     # -- spans ---------------------------------------------------------
 
@@ -68,11 +73,11 @@ class RuleContext:
     def retry_wrapper(self) -> bool:
         return self.module_retry_wrapper or self.analysis.has_retry_wrapper
 
-    def claim(self, read_line: int, write_line: int, models: list[str] | None = None) -> None:
-        self.claimed.add((read_line, write_line))
+    def claim(self, read: Site, write: Write | Site) -> None:
+        self.claimed.add((read.seq[:-1], write.seq[:-1]))
 
-    def is_claimed(self, read_line: int, write_line: int) -> bool:
-        return (read_line, write_line) in self.claimed
+    def is_claimed(self, read: Site, write: Write | Site) -> bool:
+        return (read.seq[:-1], write.seq[:-1]) in self.claimed
 
     def make_finding(
         self,
@@ -105,6 +110,38 @@ class RuleContext:
             tables=tables,
             columns=columns or (write.columns or read.columns),
             is_async=self.handler.is_async,
+            related_files=sorted(
+                {h.file for h in _helpers_crossed(self, read, write, decision)} - {self.file}
+            ),
+            origin=self._origin(read, write, decision),
+        )
+
+    def _origin(self, read: Site, write: Write, decision: Decision | None) -> Origin | None:
+        """One function in another file holding the read, the decision and the
+        write. Anything split across functions has no single place to patch."""
+        known = self.analysis.origins
+        parts = [known.get(id(p)) for p in (read, decision, write) if p is not None]
+        if not parts or any(p is None for p in parts):
+            return None
+        first = parts[0]
+        assert first is not None
+        if any((p.file, p.function) != (first.file, first.function) for p in parts if p):
+            return None
+
+        def span(part) -> CodeSpan | None:
+            at = known.get(id(part)) if part is not None else None
+            if at is None:
+                return None
+            return CodeSpan(file=at.file, start_line=at.start, end_line=at.end, snippet=at.snippet)
+
+        read_span, write_span = span(read), span(write)
+        assert read_span is not None and write_span is not None
+        return Origin(
+            function=first.function,
+            is_async=first.is_async,
+            read_site=read_span,
+            decision_site=span(decision),
+            write_site=write_span,
         )
 
 
@@ -170,17 +207,48 @@ def decision_between(read: Site, write: Write, analysis: HandlerAnalysis) -> Dec
     return best
 
 
+def pair_guarded(ctx: RuleContext, read: Site, write: Write) -> bool:
+    """Is something on the path guarding the rows THIS pair touches?
+
+    A row lock, an atomic UPDATE or a version check protects the table it
+    names and nothing else: `SELECT ... FROM accounts FOR UPDATE` does not
+    make a read-decide-write on `items` in the same handler atomic. A guard
+    whose table cannot be resolved (raw SQL, a statement built elsewhere) is
+    given the benefit of the doubt and covers everything.
+    """
+    models = set(read.models) | set(write.models)
+    for site in ctx.analysis.guard_sites:
+        if not site.guards & FULL_GUARDS:
+            continue
+        if not models or not site.models or models & set(site.models):
+            return True
+    return False
+
+
+OTHER_TABLE_GUARD = "a guard on a different table"
+
+
+def partial_guard(ctx: RuleContext, read: Site, write: Write, partial: str | None) -> str | None:
+    """The partial-guard note for a pair that ``pair_guarded`` did not clear."""
+    if partial or not ctx.full_guards:
+        return partial
+    return OTHER_TABLE_GUARD
+
+
 def guard_verdict(ctx: RuleContext) -> tuple[str | None, str | None]:
-    """(full guard name, partial guard note). A full guard means: no finding.
+    """(handler-wide full guard, partial guard note). A full guard: no finding.
+
+    Only guards that cover the whole handler are judged here: an advisory lock
+    (its key cannot be tied to a table) and SERIALIZABLE with a retry. Guards
+    that name a table are judged per pair by ``pair_guarded``.
 
     SERIALIZABLE without a retry wrapper is explicitly a PARTIAL guard. It
     converts silent data corruption into user visible 500s, which is better
     but not correct, so it is reported at reduced confidence rather than
     cleared.
     """
-    full = ctx.full_guards
-    if full:
-        return sorted(full)[0], None
+    if GUARD_ADVISORY_LOCK in ctx.analysis.guards:
+        return GUARD_ADVISORY_LOCK, None
     if ctx.serializable:
         if ctx.retry_wrapper:
             return "serializable+retry_wrapper", None
@@ -198,10 +266,30 @@ def base_confidence(
         # would overstate what the scanner actually knows.
         return (
             Confidence.medium,
-            f"{why}, but {partial} is present, which converts silent corruption "
-            f"into user visible errors without making the sequence atomic",
+            f"{why}, but {partial} is present, which "
+            + (
+                "protects this window only if every writer of these rows takes that guard first"
+                if partial == OTHER_TABLE_GUARD
+                else "converts silent corruption into user visible errors "
+                "without making the sequence atomic"
+            ),
         )
     return confidence, why
+
+
+def _helpers_crossed(ctx: RuleContext, read: Site, write: Write, decision) -> list[Helper]:
+    """The helpers that hold part of this window.
+
+    Anything recorded inside a helper carries the seq of the call that entered
+    it as a prefix, so a seq longer than (line, tie) means "not in the body".
+    """
+    by_call = {seq: key for key, seq in ctx.analysis.helper_call_seq.items()}
+    found: list[Helper] = []
+    for part in (read, decision, write):
+        key = by_call.get(part.seq[:-2]) if part is not None and len(part.seq) > 2 else None
+        if key is not None and ctx.analysis.helpers[key] not in found:
+            found.append(ctx.analysis.helpers[key])
+    return found
 
 
 def _base_confidence(
@@ -215,11 +303,16 @@ def _base_confidence(
         )
     if ctx.analysis.unresolved:
         return Confidence.low, ctx.analysis.unresolved[0]
-    if ctx.analysis.crossed_boundary:
-        helpers = ", ".join(ctx.analysis.inlined_helpers)
+    # Per pair, not per handler: a `Depends(get_current_user)` that loads a row
+    # must not demote an unrelated window that sits entirely in the body.
+    crossed = [
+        f"{h.name}()" + ("" if h.file == ctx.file else f" in {h.file}")
+        for h in _helpers_crossed(ctx, read, write, decision)
+    ]
+    if crossed:
         return (
             Confidence.medium,
-            f"part of this window is inside the helper {helpers}() rather than "
+            f"part of this window is inside the helper {', '.join(crossed)} rather than "
             f"the handler body, so the link crosses a call boundary",
         )
     if write.kind == "helper_call":

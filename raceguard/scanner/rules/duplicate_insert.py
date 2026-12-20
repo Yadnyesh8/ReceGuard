@@ -27,7 +27,9 @@ _INSERTING = {"insert", "orm_add", "orm_add_all", "raw_write", "upsert"}
 def detect(ctx: RuleContext) -> list[Finding]:
     findings: list[Finding] = []
     guard, partial = guard_verdict(ctx)
-    if guard:
+    # Handler-wide on purpose: locking the parent row is the standard guard for
+    # a rule that spans its children, so a lock on another table does count.
+    if guard or ctx.full_guards:
         return []
 
     for read in ctx.analysis.reads:
@@ -67,7 +69,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
                     if covering <= key_columns or covering & key_columns:
                         return []
 
-            ctx.claim(read.line, write.line)
+            ctx.claim(read, write)
             confidence, why = base_confidence(ctx, read, write, decision, partial)
             findings.append(
                 ctx.make_finding(

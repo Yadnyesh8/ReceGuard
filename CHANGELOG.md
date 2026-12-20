@@ -11,6 +11,50 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The scanner follows calls out of the route body, up to three deep and into
+  any scanned module: imported functions, `module.func`, `Class(...).method`,
+  `instance.method`, `self.method`, `self.attr.method`, and `Depends(loader)`
+  parameters. Previously only helpers defined in the handler's own file were
+  followed, one hop, which missed windows that live in a service layer. These
+  findings are reported at medium confidence, anchored at the handler-side
+  call, with the helper's file in the new `Finding.related_files`.
+- Call following also covers: methods inherited from a base class; a call on
+  an abstract base or Protocol, followed into up to three implementing
+  classes; factories and `Depends` providers typed with a return annotation;
+  `Annotated[...]` dependency aliases; dataclass-style `repo: Repo` fields;
+  and first-party modules outside the scanned directory, located on disk
+  without importing them.
+- `raceguard fix` patches a window that sits wholly in one service function in
+  another file, in that file (`Finding.origin`). A window split across
+  functions gets a note saying so and what to do, not an empty diff.
+- A SERIALIZABLE engine is recognised from another module when the handler
+  runs code from, or imports directly from, the module that configures it. An
+  imported retry decorator counts as the retry wrapper.
+- `raceguard adopt` pins the action and the pre-commit hook to a ref that
+  exists upstream: the release tags when published, `main` until then.
+- `raceguard adopt`: baseline, CI workflow and next steps in one command. It
+  creates files and never overwrites one.
+- `raceguard fix` prints diffs without a `raceguard.yaml`. `--apply` still
+  needs one, because applying means reverifying.
+- Scan output shows each finding's `raceguard fix --finding <id>` command.
+- `session.get(Model, id, with_for_update=True)` is recognised as a row lock.
+
+### Changed
+
+- A row lock, atomic `UPDATE` or version check now clears only windows on the
+  table it names. A lock on `accounts` used to silence a read-decide-write on
+  `items` in the same handler; that window is now reported at medium with
+  `guard_partial: a guard on a different table`. `aggregate_limit` and
+  `duplicate_insert` keep the handler-wide rule, since locking the parent row
+  is their standard guard.
+- Scanning a subset of files (pre-commit) analyses the whole project for
+  context and reports what touches those files, so a staged service file
+  surfaces the route that reaches it. File arguments resolve against the
+  working directory, which makes their paths match the baseline's.
+- CI changed-only gating counts a finding as changed when any file holding
+  part of its window is in the diff, not only the route file.
+- The parse cache records the helper modules a file's findings depended on.
+
 - `raceguard ci`: one CI engine for GitHub Actions, GitLab CI and any other
   system, with changed-only gating on pull requests, a fingerprint baseline,
   a verification wall-clock budget, GitLab Code Quality output, inline

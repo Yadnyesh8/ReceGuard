@@ -19,6 +19,8 @@ from .base import (
     decision_between,
     guard_verdict,
     linked,
+    pair_guarded,
+    partial_guard,
     register,
 )
 
@@ -36,6 +38,9 @@ def detect(ctx: RuleContext) -> list[Finding]:
                 continue
             if not linked(read, write, ctx.analysis):
                 continue
+            if pair_guarded(ctx, read, write):
+                continue
+            note = partial_guard(ctx, read, write, partial)
             if write.guards & {"atomic_expression", "with_for_update", "raw_for_update"}:
                 continue
             decision = decision_between(read, write, ctx.analysis)
@@ -55,8 +60,8 @@ def detect(ctx: RuleContext) -> list[Finding]:
             ):
                 continue
 
-            ctx.claim(read.line, write.line)
-            confidence, why = base_confidence(ctx, read, write, decision, partial)
+            ctx.claim(read, write)
+            confidence, why = base_confidence(ctx, read, write, decision, note)
             column = _column(decision, write)
             findings.append(
                 ctx.make_finding(
@@ -65,7 +70,7 @@ def detect(ctx: RuleContext) -> list[Finding]:
                     write=write,
                     decision=decision,
                     confidence=confidence,
-                    guard_partial=partial,
+                    guard_partial=note,
                     explanation=(
                         f"{column or 'a counter'} is read, compared against a "
                         f"threshold, then written back in the same handler; " + why
