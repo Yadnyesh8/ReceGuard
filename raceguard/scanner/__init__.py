@@ -20,15 +20,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import libcst as cst
+import libcst.matchers as m
 
 from .. import __version__ as TOOL_VERSION
 from ..contracts import Confidence, Finding, ScanResult
 from .dataflow import analyze_handler
-from .matchers import (
-    GUARD_RETRY_WRAPPER,
-    GUARD_SERIALIZABLE,
-    is_isolation_serializable,
-)
+from .matchers import GUARD_RETRY_WRAPPER
 from .project import ProjectIndex
 from .routes import _decorator_name, collect_routes, compose_route
 from .rules import RuleContext, all_rules
@@ -56,6 +53,22 @@ DEFAULT_EXCLUDES = (
 # Cheap pre-filter: a file with none of these cannot contain a route handler.
 _ROUTE_HINT = re.compile(
     r"@\s*\w+\s*\.\s*(get|post|put|patch|delete|head|options|api_route|route)\b"
+)
+_UNIQUE_DDL = (
+    # op.create_unique_constraint("uq", "users", ["email"])
+    re.compile(
+        r"create_unique_constraint\(\s*[^,]+,\s*[\"'](?P<table>\w+)[\"'],\s*\[(?P<cols>[^\]]*)\]"
+    ),
+    # op.create_index("ix", "users", ["email"], unique=True)
+    re.compile(
+        r"create_index\(\s*[^,]+,\s*[\"'](?P<table>\w+)[\"'],\s*\[(?P<cols>[^\]]*)\]"
+        r"[^)]*unique\s*=\s*True"
+    ),
+    re.compile(
+        r"create\s+unique\s+index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?\w*\s*"
+        r"on\s+(?P<table>\w+)\s*\((?P<cols>[\w\s,]+)\)(?!\s*where)",
+        re.IGNORECASE,
+    ),
 )
 _TABLENAME_RE = re.compile(r"__tablename__\s*=\s*[\"']([^\"']+)[\"']")
 
@@ -109,6 +122,10 @@ def iter_python_files(paths: Sequence[str | Path], excludes: Iterable[str]) -> l
 # --------------------------------------------------------------------------
 
 
+# Bump when a rule changes what it reports, so cached findings are not reused.
+RULES_REVISION = 3
+
+
 class ParseCache:
     """Keyed by file content hash plus tool version. Stores findings, not trees."""
 
@@ -120,7 +137,7 @@ class ParseCache:
 
     def _key(self, source: str, path: Path) -> str:
         digest = hashlib.sha1(
-            f"{TOOL_VERSION}|{self.salt}|{path.as_posix()}|{source}".encode()
+            f"{TOOL_VERSION}|{RULES_REVISION}|{self.salt}|{path.as_posix()}|{source}".encode()
         ).hexdigest()
         return digest
 
@@ -175,8 +192,12 @@ def _file_digest(path: Path) -> str:
 class ModuleFacts:
     table_of_model: dict[str, str] = field(default_factory=dict)
     unique_keys: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
-    serializable: bool = False
-    retry_wrapper: bool = False
+    # table -> {column: the table it points at, by foreign key or by name}
+    parents: dict[str, dict[str, str]] = field(default_factory=dict)
+    # Tables whose mapper checks a version column on every ORM write.
+    versioned: set[str] = field(default_factory=set)
+    # model -> {property: the columns it reads}
+    properties: dict[str, dict[str, set[str]]] = field(default_factory=dict)
     local_functions: set[str] = field(default_factory=set)
     router_prefixes: dict[str, str] = field(default_factory=dict)
     # Functions whose body catches a serialization failure and re-issues. A
@@ -204,6 +225,11 @@ class ModuleFactVisitor(cst.CSTVisitor):
         for unique in _unique_constraints(node):
             table = self.facts.table_of_model[node.name.value]
             self.facts.unique_keys.setdefault(table, []).append(unique)
+        if match:
+            table = match.group(1)
+            self.facts.parents[table] = _parents(node)
+            if "version_id_col" in source:
+                self.facts.versioned.add(table)
 
     def leave_ClassDef(self, node: cst.ClassDef) -> None:
         self._class = None
@@ -213,15 +239,18 @@ class ModuleFactVisitor(cst.CSTVisitor):
             self.facts.local_functions.add(node.name.value)
             if _contains_retry(node):
                 self.facts.retry_functions.add(node.name.value)
+        if self._depth == 0 and self._class is not None:
+            if any(_decorator_base(d).endswith("property") for d in node.decorators):
+                self.facts.properties.setdefault(self._class, {})[node.name.value] = {
+                    attr.attr.value
+                    for attr in m.findall(node.body, m.Attribute(value=m.Name("self")))
+                    if isinstance(attr, cst.Attribute)
+                }
         self._depth += 1
         return True
 
     def leave_FunctionDef(self, node: cst.FunctionDef) -> None:
         self._depth -= 1
-
-    def visit_Call(self, node: cst.Call) -> None:
-        if is_isolation_serializable(node):
-            self.facts.serializable = True
 
 
 _RETRY_CODES = ("40001", "40P01")
@@ -251,6 +280,28 @@ def _contains_retry(node: cst.FunctionDef) -> bool:
 def _snake(name: str) -> str:
     out = re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
     return out if out.endswith("s") else out + "s"
+
+
+def _parents(node: cst.ClassDef) -> dict[str, str]:
+    """``team_id = Column(ForeignKey("teams.id"))`` -> {"team_id": "teams"}."""
+    out: dict[str, str] = {}
+    for statement in node.body.body:
+        for small in statement.body if isinstance(statement, cst.SimpleStatementLine) else []:
+            if isinstance(small, cst.AnnAssign):
+                target: cst.BaseExpression = small.target
+            elif isinstance(small, cst.Assign):
+                target = small.targets[0].target
+            else:
+                continue
+            if not isinstance(target, cst.Name):
+                continue
+            code = cst.Module(body=[]).code_for_node(small)
+            key = re.search(r"ForeignKey\(\s*[\"'](?:\w+\.)?(\w+)\.\w+[\"']", code)
+            if key:
+                out[target.value] = key.group(1)
+            elif target.value.endswith("_id"):
+                out[target.value] = _snake(target.value[:-3])
+    return out
 
 
 def _unique_constraints(node: cst.ClassDef) -> list[tuple[str, ...]]:
@@ -341,6 +392,7 @@ def scan(
 
     findings: list[Finding] = []
     suppressed: list[Finding] = []
+    guarded: list[Finding] = []
     errors: list[str] = []
     external_prefixes = _collect_include_prefixes(files)
     # Models almost never live in the same file as the handlers that use them,
@@ -394,6 +446,9 @@ def scan(
         for finding in file_findings:
             if not (finding.files & wanted):
                 continue
+            if finding.suppressed:  # a guard cleared it on the rule pass
+                guarded.append(finding)
+                continue
             entry = _suppression_for(finding, inline, options.config_suppressions)
             if entry is not None:
                 finding.suppressed = True
@@ -412,6 +467,7 @@ def scan(
         files_scanned=len(targets),
         duration_s=round(time.perf_counter() - started, 4),
         suppressed=suppressed if options.show_suppressed else [],
+        guarded=sorted(_dedupe(guarded), key=lambda f: (f.read_site.file, f.read_site.start_line)),
         errors=errors,
     )
 
@@ -446,6 +502,9 @@ def _scan_source(
         facts.table_of_model = merged
         for table, keys in global_models.unique_keys.items():
             facts.unique_keys.setdefault(table, []).extend(keys)
+        facts.parents = global_models.parents | facts.parents
+        facts.versioned |= global_models.versioned
+        facts.properties = global_models.properties | facts.properties
 
     source_lines = source.splitlines()
     rel = _relative(path, root)
@@ -458,15 +517,12 @@ def _scan_source(
         owner = handler.qualname.rsplit(":", 1)[-1].rpartition(".")[0] or None
         analysis = analyze_handler(handler.node, positions, index, module_name, owner)
         _promote_helper_writes(analysis, facts)
+        _expand_properties(analysis, facts)
 
         # The engine is configured wherever the session comes from, which is
         # rarely this file: ask whether one is within reach of the code this
         # handler actually runs.
         reached = {module_name, *(h.module for h in analysis.helpers.values())}
-        serializable = facts.serializable or index.engine_serializable(reached)
-        if serializable:
-            analysis.guards.add(GUARD_SERIALIZABLE)
-
         # A retry wrapper reaches this handler if the handler wears it, or if
         # any helper the analysis followed wears it, or if the handler itself
         # contains the loop.
@@ -495,19 +551,28 @@ def _scan_source(
             source_lines=source_lines,
             table_of_model=facts.table_of_model,
             unique_keys=facts.unique_keys,
-            module_serializable=serializable,
-            module_retry_wrapper=analysis.has_retry_wrapper,
+            parents=facts.parents,
+            versioned=facts.versioned,
+            isolation=index.engine_isolation(reached),
+            index=index,
         )
-        # Order matters: the specific patterns claim their (read, write) pairs
-        # and lost_update, the fallback, runs last over what is left.
-        fallbacks = {"lost_update": 1, "dynamic_sql": 2}
-        ordered = sorted(rules.items(), key=lambda kv: fallbacks.get(kv[0], 0))
-        for name, rule in ordered:
-            try:
-                findings.extend(rule(ctx))
-            except Exception as exc:  # pragma: no cover - one rule must not kill a scan
-                raise RuntimeError(f"rule {name!r} failed on {rel}: {exc!r}") from exc
+        findings.extend(_run_rules(rules, ctx, rel))
     return findings
+
+
+def _run_rules(rules, ctx: RuleContext, rel: str) -> list[Finding]:
+    # Order matters: the specific patterns claim their (read, write) pairs
+    # and lost_update, the fallback, runs last over what is left.
+    # ``control`` looks for writes that needed no check at all, so it is last.
+    fallbacks = {"lost_update": 1, "dynamic_sql": 2, "control": 3}
+    ordered = sorted(rules.items(), key=lambda kv: fallbacks.get(kv[0], 0))
+    out: list[Finding] = []
+    for name, rule in ordered:
+        try:
+            out.extend(rule(ctx))
+        except Exception as exc:  # pragma: no cover - one rule must not kill a scan
+            raise RuntimeError(f"rule {name!r} failed on {rel}: {exc!r}") from exc
+    return out
 
 
 def _promote_helper_writes(analysis, facts: ModuleFacts) -> None:
@@ -533,6 +598,18 @@ def _promote_helper_writes(analysis, facts: ModuleFacts) -> None:
         break
 
 
+def _expand_properties(analysis, facts: ModuleFacts) -> None:
+    """``if not payout.is_open`` tests whatever columns ``is_open`` reads."""
+    for decision in analysis.decisions:
+        origins = [
+            analysis.taints[n].origin for n in decision.tainted_names if n in analysis.taints
+        ]
+        for model in {model for origin in origins for model in origin.models}:
+            for name, columns in facts.properties.get(model, {}).items():
+                if name in decision.columns:
+                    decision.columns += sorted(columns - set(decision.columns))
+
+
 def _decorator_base(dec: cst.Decorator) -> str:
     node = dec.decorator
     if isinstance(node, cst.Call):
@@ -552,6 +629,10 @@ def _collect_model_facts(files: Sequence[Path]) -> ModuleFacts:
             source = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        for pattern in _UNIQUE_DDL:  # a constraint that only a migration mentions
+            for ddl in pattern.finditer(source):
+                columns = tuple(re.findall(r"\w+", ddl.group("cols")))
+                facts.unique_keys.setdefault(ddl.group("table"), []).append(columns)
         if "__tablename__" not in source and "UniqueConstraint" not in source:
             continue
         try:
@@ -564,6 +645,9 @@ def _collect_model_facts(files: Sequence[Path]) -> ModuleFacts:
             facts.table_of_model.setdefault(model, table)
         for table, keys in visitor.facts.unique_keys.items():
             facts.unique_keys.setdefault(table, []).extend(keys)
+        facts.parents.update(visitor.facts.parents)
+        facts.versioned |= visitor.facts.versioned
+        facts.properties.update(visitor.facts.properties)
     return facts
 
 
@@ -572,6 +656,12 @@ def _facts_digest(facts: ModuleFacts, prefixes: dict[str, str], modules: list[st
         {
             "tables": sorted(facts.table_of_model.items()),
             "unique": sorted((t, sorted(k)) for t, k in facts.unique_keys.items()),
+            "parents": sorted((t, sorted(p.items())) for t, p in facts.parents.items()),
+            "versioned": sorted(facts.versioned),
+            "properties": sorted(
+                (model, sorted((name, sorted(used)) for name, used in props.items()))
+                for model, props in facts.properties.items()
+            ),
             "prefixes": sorted(prefixes.items()),
             "modules": modules,
         },

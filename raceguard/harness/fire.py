@@ -62,6 +62,8 @@ class FireResult:
     arrival_spread_ms: float = 0.0
     sync: SyncStrategy = "barrier"
     duration_s: float = 0.0
+    burst_s: float = 0.0  # first request released to last response (barrier only)
+    latencies_ms: list[float] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     # None when unknown: only inprocess mode can see the shim fire.
     amplifier_hits: int | None = None
@@ -112,6 +114,7 @@ async def fire_barrier(
         asyncio.gather(*(_fire(r) for r in requests), return_exceptions=True),
         timeout=timeout_s,
     )
+    result.burst_s = time.perf_counter() - min(sent_at)
     _collect(result, responses)
     if len(sent_at) > 1:
         result.arrival_spread_ms = (max(sent_at) - min(sent_at)) * 1000
@@ -302,6 +305,7 @@ def _collect(result: FireResult, responses) -> None:
             result.errors.append(repr(response))
             continue
         result.status_codes.append(response.status_code)
+        result.latencies_ms.append(response.elapsed.total_seconds() * 1000)
         try:
             result.bodies.append(response.text[:500])
         except Exception:  # noqa: BLE001

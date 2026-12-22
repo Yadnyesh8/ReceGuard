@@ -199,6 +199,39 @@ class StrategyCommand(VisitorBasedCodemodCommand):
         self.changed = True
         return updated.with_changes(body=updated.body.with_changes(body=new_body))
 
+    def replace_and_drop(
+        self,
+        updated: cst.FunctionDef,
+        replacement: list[cst.BaseStatement],
+        *,
+        at: int,
+        drop: set[int],
+    ) -> cst.FunctionDef:
+        """Put the replacement at ``at`` and remove only the statements in ``drop``.
+
+        Unlike splice, statements between the removed ones stay. A handler that
+        records a ledger row between its check and its write keeps that row;
+        deleting it would silently change what the handler does.
+        """
+        body = list(updated.body.body)
+        removed = [body[i] for i in sorted(drop)]
+        kept_after = [s for i, s in enumerate(body) if i > at and i not in drop]
+        still_used = _referenced_names(kept_after) & (
+            _bound_names(removed) - _bound_names(replacement)
+        )
+        if still_used:
+            names = ", ".join(sorted(still_used))
+            self.bail(f"removing the check and the write would leave {names} undefined")
+            return updated
+        new_body: list = []
+        for index, statement in enumerate(body):
+            if index == at:
+                new_body.extend(replacement)
+            elif index not in drop:
+                new_body.append(statement)
+        self.changed = True
+        return updated.with_changes(body=updated.body.with_changes(body=new_body))
+
     def find_model_construction(
         self, node: cst.FunctionDef, model: str
     ) -> tuple[str | None, dict[str, str]]:

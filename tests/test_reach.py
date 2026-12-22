@@ -180,11 +180,15 @@ def test_call_on_an_abstract_base_reaches_its_implementation(tree):
 
 def test_engine_in_another_module_reaches_only_handlers_that_use_it(tree):
     found = _routes(tree)
-    (bare,) = found["serializable"]
-    assert bare.guard_partial == "serializable isolation, no retry wrapper"
-    assert bare.confidence is Confidence.medium
-    # Same engine plus an imported retry decorator is a full guard.
-    assert "serializable-retried" not in found
+    # Suppressed with or without a retry; without one, the record says so.
+    assert "serializable" not in found and "serializable-retried" not in found
+    guarded = scan([str(tree)], ScanOptions(min_confidence=Confidence.low, root=tree)).guarded
+    notes = {f.route: (f.guard_found, f.guard_partial) for f in guarded}
+    assert notes["POST /serializable"] == (
+        "serializable",
+        "serializable isolation, no retry wrapper",
+    )
+    assert notes["POST /serializable-retried"] == ("serializable+retry_wrapper", None)
     # Handlers on the other get_db never see that engine.
     assert found["whole-window-elsewhere"][0].guard_partial is None
 

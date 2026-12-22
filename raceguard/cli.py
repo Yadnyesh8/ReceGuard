@@ -408,6 +408,9 @@ def fix(
         None, "--rule", help="A hygiene rule, e.g. missing_rate_limit."
     ),
     apply: bool = typer.Option(False, "--apply", help="Apply, reverify, and run your tests."),
+    strategy: str | None = typer.Option(
+        None, "--strategy", help="Use one of the ranked alternatives instead of the table's pick."
+    ),
     path: str = typer.Option(".", "--path", help="Project root, used without a config."),
     config: str | None = typer.Option(
         None, "--config", "-c", help="Path to raceguard.yaml; found automatically when unset."
@@ -448,8 +451,8 @@ def fix(
     if finding:
         findings = [f for f in findings if f.id == finding]
     elif target:
-        routes = cfg.target(target).routes
-        findings = [f for f in findings if f.route in routes]
+        chosen = cfg.target(target)
+        findings = [f for f in findings if chosen.serves(f.route)]
     if not findings:
         console.print("[yellow]nothing to fix: no matching finding above medium confidence[/]")
         raise typer.Exit(EXIT_OK)
@@ -459,7 +462,7 @@ def fix(
     rejected = 0
     for item in findings:
         invariant = next((invariants.get(t) for t in item.tables if t in invariants), None)
-        patch = propose(item, invariant, root=cfg.root)
+        patch = propose(item, invariant, root=cfg.root, strategy=strategy)  # type: ignore[arg-type]
         patches.append(patch)
         out.print(
             text_report.render_patch(patch, colour=out.is_terminal),
@@ -529,7 +532,7 @@ def fix(
 
 def _target_for_finding(cfg: Config, finding) -> Target | None:
     for entry in cfg.targets:
-        if finding.route in entry.routes:
+        if entry.serves(finding.route):
             return entry
     return None
 

@@ -176,10 +176,15 @@ retry.
 | `check_hygiene(path)` | milliseconds | idempotency, rate limit, optimistic concurrency rules |
 | `list_targets(config_path?)` | milliseconds | the ids `verify_handler` takes |
 | `get_finding(finding_id, path)` | milliseconds | one finding by id |
-| `suggest_fix(finding_id, path)` | milliseconds | unapplied diff plus rationale; never writes |
+| `suggest_fix(finding_id, path, strategy)` | milliseconds | unapplied diff plus rationale, and `alternatives`: every strategy that closes the window, ranked, each with its cost; pass one as `strategy` to get that rewrite instead; never writes |
 | `get_run(run_id, path)` | milliseconds | a recorded CLI run's artifacts |
 | `doctor()` | seconds | can this server scan and verify |
 | `verify_handler(target_id, trials?, config_path?)` | about 15 s | boots PostgreSQL; budgeted |
+| `verify_finding(finding_id, path?, target_id?, delay_ms?, runs?, concurrency?)` | seconds per run | live: runs the app from a temporary copy against its own database; budgeted |
+| `verify_patch(target_id?, finding_id?, path?, delay_ms?, runs?, concurrency?)` | about 10 seconds | after a code change, three gates: `RESOLVED`, `RESOLVED_WITH_PERF_WARNING`, `STILL_VULNERABLE`, `FUNCTIONAL_REGRESSION` or `INCONCLUSIVE`; budgeted |
+| `upload_workspace(files?, archive_base64?)` | milliseconds | HTTP only: stores a copy of a project, returns `workspace_id` |
+| `update_workspace_files(workspace_id, files?, deleted?)` | milliseconds | HTTP only: changes that copy |
+| `export_findings(path?, out?, verify?, runs?)` | milliseconds, or live with `verify` | writes benchmark predictions to `out`; the only tool that writes |
 
 Every description opens with the cost, because that line is what the model
 reads when deciding whether to call it. `verify_handler` is capped per client
@@ -187,8 +192,88 @@ in a rolling window (`RACEGUARD_MCP_SESSION_CAP`, 20, over
 `RACEGUARD_MCP_SESSION_WINDOW`, one day) and per target per hour
 (`RACEGUARD_MCP_TARGET_CAP`, 6), and only `RACEGUARD_MCP_MAX_VERIFIES` (1) run
 at once server-wide. Exceeding any of these returns a structured refusal with
-a retry hint; nothing queues invisibly. Tool annotations mark everything but
-`verify_handler` read-only so a host can skip its confirmation prompt.
+a retry hint; nothing queues invisibly. The three live tools share that
+budget. Tool annotations mark everything but the verifying, exporting and
+workspace tools read-only so a host can skip its confirmation prompt.
+
+`analyze_handler` also returns `candidates`, each finding as a flat record
+(`check_line`, `guard_line`, `use_line`, `shared_resource`, `bug_class` one of
+`db_toctou`, `lost_update`, `async_shared_memory`, `file_toctou`), and
+`guarded`: the candidates a recognised guard cleared, with `guard_found`, so a
+false positive avoided is counted rather than silent.
+
+### Live verification
+
+`verify_finding` runs `runs` (3) trials. Each one copies the project into its
+own temporary directory, inserts a `delay_ms` sleep (default 50, 0 turns it
+off) right before the write the scanner located, boots `app.module` with
+uvicorn on a free port, waits for `app.health`, calls `app.reset`, and fires
+`concurrency` (15) requests at one barrier. The sleep goes in the function that
+does the write, even when the read is in another file. If that function is
+synchronous and the route is async, it goes at the route's call instead, since
+sleeping in the helper would stop every other request too. Your files are never
+written to. One violating run is `CONFIRMED`, with a proof: the lines, the
+status breakdown, the state seen, and the ranked remediations. On PostgreSQL
+the proof also has `state_diff`: for each table the burst changed, its row
+count and the rows removed and added. Tables over 200 rows are listed under
+`_not_compared`. A run with no 2xx or with 422s is
+`INCONCLUSIVE`. Anything else is `FALSE_POSITIVE` for that seed and
+concurrency, which is bounded evidence, not proof of correctness.
+
+`verify_patch` is the loop after you change the code. `RESOLVED` needs three
+gates, listed in `check.gates`:
+
+1. **Static.** A rescan reports nothing on the route and recognises a guard
+   there. No report and no guard is `INCONCLUSIVE`: the scanner may just be
+   unable to read the new code.
+2. **Invariant.** The burst holds at delay 0 and again at `delay_ms`, with the
+   sleep in the window that is left or inside the guard that closed it. A
+   violation, or a race still reported, is `STILL_VULNERABLE`.
+3. **Quality.** The target's requests, sent one at a time, still succeed where
+   they did before; if not, `FUNCTIONAL_REGRESSION`. Then five timed bursts
+   with no delay give `throughput_rps`, `p50_ms` and `p95_ms`.
+   `perf_overhead_ratio` is the worse of the latency and throughput change
+   against the unpatched code.
+
+A correct fix is `RESOLVED_WITH_PERF_WARNING` when that ratio reaches 2, or
+when requests for unrelated keys queue behind each other. The second is
+measured with a sleep inside the guard, because a global lock around fast
+queries barely shows in ordinary timings. It needs `perf_payload` on the
+target, a payload whose requests each touch their own row:
+
+```yaml
+    payload: {wallet_id: 1, amount: 60}            # all fight over one row
+    perf_payload: {wallet_id: "{i}", amount: 60}   # one row each; seed them in reset
+```
+
+The "before" numbers are taken when `verify_finding` confirms the race, so run
+it before editing. They last as long as the server process.
+
+Results carry `timings` in milliseconds: `static_ms` for the scan,
+`sandbox_boot_ms` for copying, widening and starting the app over all trials,
+`dynamic_ms` for the resets, bursts and checks, and, through a remote server,
+`upload_ms` for a first sync or `delta_sync_ms` for a later one.
+
+Live mode uses the app's own database, so point `app.env` at a development
+database. It needs, in `raceguard.yaml`:
+
+```yaml
+app:
+  module: app.main:app
+  health: /health
+  reset: POST /admin/reset   # or a shell command
+targets:
+  - id: purchase
+    route: POST /v1/inventory/purchase
+    payload: {product_id: 1, qty: 1}
+    invariant: {kind: conservation, table: products, check_sql: "..."}
+  - id: claim
+    route: POST /v1/slots/claim
+    max_successes: 1                     # single winner
+  - id: counter
+    route: POST /v1/cache/counter
+    success_counter: {path: /admin/state, key: counter}  # no lost increments
+```
 
 There is no `apply_fix` tool. A patch is applied by `raceguard fix --apply`
 from a terminal, which reverifies and runs your tests before keeping it.
@@ -223,6 +308,12 @@ from a terminal, which reverifies and runs your tests before keeping it.
 | `RACEGUARD_MCP_METRICS` | `true` | serve `/metrics` |
 | `RACEGUARD_LOG_FORMAT` | text (json over HTTP) | stderr log shape |
 | `RACEGUARD_MCP_SHUTDOWN_GRACE` | 30 | drain seconds on SIGTERM |
+| `CLOUD_API_URL` | unset | stdio: send code to this server and run the tools there |
+| `CLOUD_API_KEY` | unset | the key for it; over HTTP, a token with the `verify` scope |
+| `RACEGUARD_MCP_WORKSPACES` | `true` | accept uploads over HTTP |
+| `WORKSPACE_STORAGE_DIR` | `/tmp/workspaces` | where they are unpacked |
+| `WORKSPACE_TTL_SECONDS` | 1800 | how long an unused one is kept |
+| `MAX_UPLOAD_MB`, `MAX_FILE_MB`, `MAX_FILES` | 25, 2, 2000 | limits, applied on both ends |
 
 `raceguard.mcp_server` remains as a shim for hosts configured against the old
 module path.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import gzip
 import io
 import os
@@ -250,6 +251,44 @@ def test_a_workspace_is_private_to_the_client_that_uploaded_it(tmp_path: Path):
             mine = {"Authorization": "Bearer secret"}
             assert (await app.client.delete(url, headers=mine)).status_code == 204
             assert not directory.exists()
+
+    asyncio.run(go())
+
+
+def test_the_tools_take_code_inline_or_as_an_archive_and_keep_no_copy(tmp_path: Path):
+    source = Path(__file__).parent / "fixtures" / "seats" / "main.py"
+    archive = base64.b64encode(pack({"main.py": source.read_bytes()})).decode()
+
+    async def go():
+        async with _App(_hosted(tmp_path)) as app:
+
+            async def call(name: str, **arguments) -> dict:
+                answer = await app.rpc("tools/call", {"name": name, "arguments": arguments})
+                return answer.json()["result"]["structuredContent"]["result"]
+
+            inline = [{"path": "main.py", "content": source.read_text()}]
+            for sent in ({"files": inline}, {"archive_base64": archive}):
+                scan = await call("analyze_handler", **sent)
+                assert scan["candidates"][0]["file_path"] == "main.py", scan
+            assert list((tmp_path / "cloud").iterdir()) == []
+
+            escape = [{"path": "../x.py", "content": ""}]
+            assert (await call("analyze_handler", files=escape))["code"] == "unsafe_path"
+            assert (await call("analyze_handler", archive_base64="?"))["code"] == "invalid_archive"
+            assert (await call("analyze_handler", workspace_id="ws_x"))["code"] == (
+                "workspace_not_found"
+            )
+
+            made = await call("upload_workspace", files=inline)
+            assert "manifest" not in made
+            outside = await call(
+                "analyze_handler", workspace_id=made["workspace_id"], path="/etc/hosts"
+            )
+            assert "error" in outside
+            edit = [{"path": "main.py", "content": "x = 1\n"}]
+            await call("update_workspace_files", workspace_id=made["workspace_id"], files=edit)
+            after = await call("analyze_handler", workspace_id=made["workspace_id"])
+            assert after["candidates"] == []
 
     asyncio.run(go())
 

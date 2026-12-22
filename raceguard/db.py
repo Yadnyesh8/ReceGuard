@@ -320,7 +320,8 @@ def snapshot(url: str, tables: list[str], limit: int = 50) -> dict:
     if not tables:
         return out
     try:
-        with connect(url) as conn:
+        # Autocommit: one unreadable table must not abort the ones after it.
+        with connect(url, autocommit=True) as conn:
             for table in tables:
                 try:
                     sql = f"SELECT * FROM {quote_ident(table)} ORDER BY 1 LIMIT {int(limit)}"
@@ -332,6 +333,42 @@ def snapshot(url: str, tables: list[str], limit: int = 50) -> dict:
     except Exception as exc:  # noqa: BLE001
         out["_error"] = repr(exc)
     return _jsonable(out)
+
+
+DIFF_ROWS = 200
+
+
+def table_rows(url: str) -> dict:
+    """Every table of the current schema, one row past what ``state_diff`` compares."""
+    with connect(url) as conn:
+        names = conn.execute("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")
+    return snapshot(url, sorted(n for (n,) in names), limit=DIFF_ROWS + 1)
+
+
+# ponytail: a table over DIFF_ROWS rows is named, not compared. Diff it in SQL
+# if a target ever needs a seed that large.
+def state_diff(before: dict, after: dict) -> dict:
+    """What a burst did: for each table it changed, the rows that went and came."""
+    diff: dict = {}
+    skipped = []
+    for table in sorted(before.keys() | after.keys()):
+        old, new = before.get(table, []), after.get(table, [])
+        if not (isinstance(old, list) and isinstance(new, list)) or (
+            max(len(old), len(new)) > DIFF_ROWS
+        ):
+            skipped.append(table)
+            continue
+        added, removed = list(new), []
+        for row in old:
+            if row in added:
+                added.remove(row)
+            else:
+                removed.append(row)
+        if added or removed:
+            diff[table] = {"rows": [len(old), len(new)], "removed": removed, "added": added}
+    if skipped:
+        diff["_not_compared"] = skipped
+    return diff
 
 
 def check_invariant(url: str, check_sql: str, params: dict | None = None) -> tuple[bool, list]:
@@ -353,6 +390,6 @@ def _jsonable(value):
         return float(value)
     if isinstance(value, (datetime, date)):
         return value.isoformat()
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    return value
+    if value is None or isinstance(value, (str, int, float)):
+        return value
+    return str(value)

@@ -109,6 +109,8 @@ def _render_finding(finding: Finding, c: Palette) -> list[str]:
     if finding.route:
         lines.append(f"  route      {finding.route}")
     lines.append(f"  handler    {finding.handler}")
+    if len(finding.call_chain) > 1:
+        lines.append(f"  path       {' -> '.join(finding.call_chain)}")
     lines.append(f"  read       line {finding.read_site.start_line}")
     if finding.decision_site:
         lines.append(f"  decision   line {finding.decision_site.start_line}")
@@ -212,6 +214,15 @@ def render_patch(patch: Patch, *, colour: bool = True) -> str:
         lines.append(patch.migration.alembic)
     for note in patch.notes:
         lines.append(c(f"  note: {_wrap(note, 8)}", DIM))
+    if len(patch.alternatives) > 1:
+        lines.append("")
+        lines.append(c("Other strategies that close this window, in order:", BOLD))
+        for option in patch.alternatives[1:]:
+            migration = ", needs a migration" if option.needs_migration else ""
+            lines.append(f"  {option.rank}. {option.strategy}{migration}")
+            lines.append(c(f"     cost: {_wrap(option.cost, 11)}", DIM))
+            lines.append(c(f"     prefer when: {_wrap(option.prefer_when, 18)}", DIM))
+        lines.append(c("  pick one with --strategy NAME; --apply reverifies it either way.", DIM))
     if patch.reverified is not None:
         lines.append("")
         lines.append(render_verdict(patch.reverified, colour=colour))

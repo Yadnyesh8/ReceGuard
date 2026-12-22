@@ -15,7 +15,7 @@ import pytest
 from raceguard.contracts import CodeSpan, Confidence, Finding
 from raceguard.patch import propose
 from raceguard.patch.migrations import unique_index, version_column
-from raceguard.patch.strategies import choose
+from raceguard.patch.strategies import COSTS, choose, ranked
 
 
 def finding(pattern, *, snippet="if item.stock < qty:", partial=None, file="a.py") -> Finding:
@@ -54,6 +54,43 @@ def finding(pattern, *, snippet="if item.stock < qty:", partial=None, file="a.py
 )
 def test_strategy_selection(pattern, snippet, partial, expected):
     assert choose(finding(pattern, snippet=snippet, partial=partial)).strategy == expected
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "oversell",
+        "single_use",
+        "duplicate_insert",
+        "aggregate_limit",
+        "lost_update",
+        "async_shared_memory",
+        "file_toctou",
+    ],
+)
+def test_ranked_alternatives_lead_with_the_tables_pick(pattern):
+    """Rank 1 is what the diff implements; every option names what it costs."""
+    item = finding(pattern)
+    chosen = choose(item).strategy
+    options = ranked(item, None, chosen)
+    assert options[0].strategy == chosen
+    assert [o.rank for o in options] == list(range(1, len(options) + 1))
+    assert len({o.strategy for o in options}) == len(options) >= 2
+    assert all(o.cost and o.prefer_when and o.latency and o.remediation for o in options)
+    assert not [o for o in options if "{" in o.example]
+
+
+def test_migration_flag_on_alternatives_matches_the_strategy():
+    for option in ranked(finding("single_use"), None, "atomic_update"):
+        assert option.needs_migration == COSTS[option.strategy][2]
+
+
+def test_strategy_override_produces_that_rewrite(shop, shop_scan):
+    item = next(f for f in shop_scan.findings if f.route == "POST /orders")
+    patch = propose(item, None, root=shop, strategy="select_for_update")
+    assert patch.strategy == "select_for_update"
+    assert "with_for_update" in patch.diff
+    assert patch.alternatives[0].strategy == "select_for_update"
 
 
 def test_decision_that_cannot_move_into_sql_takes_a_lock_instead():
@@ -291,3 +328,79 @@ def test_emitted_rejection_never_strands_httpexception():
     ast.parse(out)
     assert "raise HTTPException" in out
     assert "import HTTPException" in out  # brought into scope, not left dangling
+
+
+# -- the one-time flag (found by the held-out benchmark) ------------------
+
+FLAG_HANDLER = """
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+
+router = APIRouter()
+
+
+@router.post("/gift-codes/redeem")
+async def redeem(body, session=Depends(get_session)):
+    gift = await session.scalar(select(GiftCode).where(GiftCode.code == body.code))
+    if gift is None:
+        raise HTTPException(status_code=404, detail="unknown code")
+    if gift.redeemed:
+        raise HTTPException(status_code=409, detail="code already used")
+    session.add(StoreCredit(gift_code_id=gift.id, amount=gift.amount))
+    gift.redeemed = True
+    await session.commit()
+    return {"credited": gift.amount}
+"""
+
+
+def _flag_patch(tmp_path):
+    (tmp_path / "flag.py").write_text(FLAG_HANDLER)
+    lines = FLAG_HANDLER.splitlines()
+
+    def span(text):
+        line = next(i for i, s in enumerate(lines, 1) if text in s)
+        return CodeSpan(
+            file="flag.py", start_line=line, end_line=line, snippet=lines[line - 1].strip()
+        )
+
+    item = Finding(
+        id="g",
+        handler="flag:redeem",
+        pattern="single_use",
+        read_site=span("gift = await"),
+        decision_site=span("if gift is None"),
+        write_site=span("session.add(StoreCredit"),
+        confidence=Confidence.high,
+        explanation="",
+        is_async=True,
+    )
+    return propose(item, None, root=tmp_path)
+
+
+def test_flag_check_becomes_a_conditional_flip(tmp_path):
+    """The decrement template was applied to a boolean flag: it compared
+    `redeemed >= qty` with qty undefined."""
+    patch = _flag_patch(tmp_path)
+    assert patch.strategy == "atomic_update"
+    assert "GiftCode.redeemed.is_(False)" in patch.diff
+    assert ".values(redeemed=True)" in patch.diff
+    assert "GiftCode.id == gift.id" in patch.diff
+    assert "qty" not in patch.diff
+
+
+def test_statements_between_check_and_write_are_kept(tmp_path):
+    """The rewrite deleted everything between the check and the write,
+    including the ledger row that records the grant."""
+    patch = _flag_patch(tmp_path)
+    removed = [s for s in patch.diff.splitlines() if s.startswith("-") and not s.startswith("---")]
+    assert not any("StoreCredit" in line for line in removed)
+    assert any("gift.redeemed = True" in line for line in removed)
+    patched = (tmp_path / "flag.py").read_text()
+    applied = subprocess.run(
+        ["patch", "-p1", "--dry-run", "-d", str(tmp_path)],
+        input=patch.diff,
+        text=True,
+        capture_output=True,
+    )
+    assert applied.returncode == 0, applied.stdout + applied.stderr
+    assert patched  # the source on disk is untouched: propose never writes

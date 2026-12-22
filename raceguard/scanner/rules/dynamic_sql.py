@@ -16,16 +16,13 @@ from __future__ import annotations
 
 from ...contracts import Confidence, Finding, Pattern
 from ..dataflow import Write
-from .base import RuleContext, guard_verdict, register
+from .base import RuleContext, Triage, register, triage_window
 
 
 @register("dynamic_sql")
 def detect(ctx: RuleContext) -> list[Finding]:
     analysis = ctx.analysis
     if not analysis.unresolved_sites:
-        return []
-    guard, partial = guard_verdict(ctx)
-    if guard or ctx.full_guards:
         return []
     if not analysis.reads or not analysis.decisions:
         return []
@@ -76,15 +73,16 @@ def detect(ctx: RuleContext) -> list[Finding]:
         if decision.is_existence
         else "lost_update"
     )
-    ctx.claim(read, write)
+    # The table being written is unknown, so a lock anywhere before it counts.
+    triage = triage_window(ctx, read, write, decision)
     return [
-        ctx.make_finding(
+        ctx.report(
             pattern=pattern,
             read=read,
             write=write,
             decision=decision,
             confidence=Confidence.low,
-            guard_partial=partial,
+            triage=Triage(triage.guard, triage.partial),
             explanation=(
                 f"a value read from the database is used in a decision and then "
                 f"a statement built at runtime is executed at line {site.line}. "

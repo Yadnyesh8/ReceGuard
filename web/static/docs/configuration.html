@@ -178,6 +178,16 @@ problem.</p>
 <td data-label="Meaning">extra environment variables for the app under test</td>
 </tr>
 <tr>
+<td data-label="Key"><code>app.reset</code></td>
+<td data-label="Default">unset</td>
+<td data-label="Meaning">live mode: <code>POST /admin/reset</code> (or <code>/path</code>) or a shell command run before every burst</td>
+</tr>
+<tr>
+<td data-label="Key"><code>app.python</code></td>
+<td data-label="Default">the running one</td>
+<td data-label="Meaning">live mode: the interpreter that runs uvicorn</td>
+</tr>
+<tr>
 <td data-label="Key"><code>database.template_name</code></td>
 <td data-label="Default"><code>rg_template</code></td>
 <td data-label="Meaning">name of the migrated database each trial is copied from</td>
@@ -226,7 +236,12 @@ problem.</p>
 </table></div>
 <p>Any target can override <code>concurrency</code>, <code>trials</code>, <code>mode</code>, <code>sync</code>, <code>amplify</code> and
 <code>amplify_ms</code>. It can also set <code>amplify_table</code>, the table whose first read is
-delayed, when that is not the invariant's own table.</p>
+delayed, when that is not the invariant's own table. For <a href="/docs/mcp.html#live-verification">live
+verification</a>, where state is not in a table, a
+target can set <code>max_successes</code> (at most that many 2xx) or <code>success_counter</code>
+(<code>path</code> and <code>key</code>: a GET whose value must equal the number of 2xx).
+<code>perf_payload</code> is an optional second payload whose requests each touch their own
+row or key; <code>verify_patch</code> uses it to spot a lock that is too coarse.</p>
 <p>An <code>invariant</code> also takes <code>check_sql</code> and <code>params</code>, <code>key_columns</code> for the two
 grouped kinds, <code>expected_total</code> for <code>conservation</code>, and <code>limit</code> for
 <code>aggregate_limit</code>.</p>

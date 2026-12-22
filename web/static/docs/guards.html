@@ -54,7 +54,7 @@
   <h2>Findings</h2>
   <ul>
     <li><a href="/docs/guards.html" aria-current="page">Recognised guards</a>
-      <ul><li><a href="#why-serializable-alone-is-only-partial">Why SERIALIZABLE alone is only partial</a></li><li><a href="#what-happens-with-something-unrecognised">What happens with something unrecognised</a></li><li><a href="#confidence-policy">Confidence policy</a></li></ul>
+      <ul><li><a href="#serializable-with-and-without-a-retry">SERIALIZABLE with and without a retry</a></li><li><a href="#what-happens-with-something-unrecognised">What happens with something unrecognised</a></li><li><a href="#confidence-policy">Confidence policy</a></li></ul>
     </li>
     <li><a href="/docs/remediation.html">Fixes</a>
     </li>
@@ -84,74 +84,92 @@
 <p>People whose handler was flagged want to know why, and people whose handler was
 not flagged want to know what cleared it. Both answers are here.</p>
 <p>A read-decide-write window is only reported when nothing on the path protects
-it. These are the guards RaceGuard recognises, each named verbatim in
+it. Each window is judged on its own, across every function it passes through:
+a row lock taken in a repository method counts for a check made in the route,
+and a lock around one window does nothing for the next one in the same handler.
+These are the guards RaceGuard recognises, each named verbatim in
 <code>Finding.guard_found</code>.</p>
 <div class="wide" tabindex="0"><table>
 <thead>
 <tr>
 <th>Guard</th>
-<th>How it is detected</th>
-<th>Verdict</th>
+<th>What it takes to count</th>
+<th>What looks similar and does not count</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td data-label="Guard"><code>with_for_update</code></td>
-<td data-label="How it is detected"><code>.with_for_update()</code> anywhere on the read chain</td>
-<td data-label="Verdict">full guard</td>
+<td data-label="Guard"><code>with_for_update</code>, <code>raw_for_update</code></td>
+<td data-label="What it takes to count">a row lock on the table being decided on, or on the parent of a row being inserted, taken before the value is read and held until the write</td>
+<td data-label="What looks similar and does not count">a lock taken after the read, unless <code>refresh</code> reads the row again; a lock that a <code>commit</code> in between lets go of; a lock on an unrelated table (<strong>partial</strong>)</td>
 </tr>
 <tr>
 <td data-label="Guard"><code>atomic_expression</code></td>
-<td data-label="How it is detected"><code>values()</code> references the same column, e.g. <code>stock=Item.stock - qty</code></td>
-<td data-label="Verdict">full guard</td>
+<td data-label="What it takes to count">an <code>UPDATE</code> that computes the column itself, <code>stock=Item.stock - qty</code>, and repeats in its <code>WHERE</code> any check made earlier</td>
+<td data-label="What looks similar and does not count">an atomic decrement behind an unlocked <code>if</code>, with no condition of its own</td>
 </tr>
 <tr>
-<td data-label="Guard"><code>on_conflict</code></td>
-<td data-label="How it is detected"><code>on_conflict_do_nothing</code> or <code>on_conflict_do_update</code> on an insert</td>
-<td data-label="Verdict">full guard for <code>duplicate_insert</code></td>
+<td data-label="Guard"><code>conditional_update</code></td>
+<td data-label="What it takes to count">an <code>UPDATE</code> that sets a column its <code>WHERE</code> also tests, <code>WHERE used = false</code></td>
+<td data-label="What looks similar and does not count">an <code>UPDATE</code> that stores a value computed from the earlier read</td>
 </tr>
 <tr>
-<td data-label="Guard"><code>raw_for_update</code></td>
-<td data-label="How it is detected"><code>FOR UPDATE</code> inside a <code>text()</code> literal</td>
-<td data-label="Verdict">full guard</td>
-</tr>
-<tr>
-<td data-label="Guard"><code>advisory_lock</code></td>
-<td data-label="How it is detected"><code>pg_advisory_xact_lock</code> or <code>pg_advisory_lock</code> before the read</td>
-<td data-label="Verdict">full guard</td>
-</tr>
-<tr>
-<td data-label="Guard"><code>unique_constraint</code></td>
-<td data-label="How it is detected">a reflected unique index covering the natural key</td>
-<td data-label="Verdict">full guard for <code>duplicate_insert</code></td>
+<td data-label="Guard"><code>lock</code></td>
+<td data-label="What it takes to count">one shared lock held over the check, the write and the commit, directly or through a <code>@contextmanager</code> of your own</td>
+<td data-label="What looks similar and does not count">a lock keyed by something other than the row, such as one per user around stock everyone shares; a lock created per request, a <code>Semaphore</code> above 1, two different locks, a lock released before the commit</td>
 </tr>
 <tr>
 <td data-label="Guard"><code>version_check</code></td>
-<td data-label="How it is detected">the write's <code>where</code> compares a version or <code>updated_at</code> against a read value</td>
-<td data-label="Verdict">full guard</td>
+<td data-label="What it takes to count">the <code>WHERE</code> compares a version column or the value read, and the result is checked; or the mapper sets <code>version_id_col</code></td>
+<td data-label="What looks similar and does not count">the same <code>UPDATE</code> with its <code>rowcount</code> never looked at (<strong>partial</strong>)</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>unique_constraint</code></td>
+<td data-label="What it takes to count">a unique constraint or index covering the looked-up columns, in the models or a migration</td>
+<td data-label="What looks similar and does not count"><code>except IntegrityError</code> with no constraint found to raise it</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>on_conflict</code></td>
+<td data-label="What it takes to count"><code>on_conflict_do_nothing</code> or <code>on_conflict_do_update</code> on the insert</td>
+<td data-label="What looks similar and does not count">the same insert behind a count, which uniqueness does not bound</td>
+</tr>
+<tr>
+<td data-label="Guard"><code>advisory_lock</code></td>
+<td data-label="What it takes to count"><code>pg_advisory_xact_lock</code> or <code>pg_advisory_lock</code> before the read</td>
+<td data-label="What looks similar and does not count"></td>
 </tr>
 <tr>
 <td data-label="Guard"><code>serializable</code></td>
-<td data-label="How it is detected">engine or session <code>isolation_level</code> is SERIALIZABLE or REPEATABLE READ</td>
-<td data-label="Verdict"><strong>partial</strong> unless a retry wrapper is found</td>
+<td data-label="What it takes to count">SERIALIZABLE set on the engine in use, or in the transaction before the read</td>
+<td data-label="What looks similar and does not count">REPEATABLE READ (<strong>partial</strong>); another handler's setting</td>
 </tr>
 <tr>
-<td data-label="Guard"><code>retry_wrapper</code></td>
-<td data-label="How it is detected">a decorator or context manager catching 40001 and re-issuing</td>
-<td data-label="Verdict">completes the <code>serializable</code> guard</td>
+<td data-label="Guard"><code>exclusive_create</code></td>
+<td data-label="What it takes to count"><code>open(path, &quot;x&quot;)</code> or <code>O_EXCL</code>, for files</td>
+<td data-label="What looks similar and does not count"><code>path.exists()</code> then <code>open(path, &quot;w&quot;)</code></td>
+</tr>
+<tr>
+<td data-label="Guard"><code>no_await</code></td>
+<td data-label="What it takes to count">process memory checked and written in an <code>async def</code> with no <code>await</code> in between, so the event loop runs nothing else</td>
+<td data-label="What looks similar and does not count">the same code in a <code>def</code> handler, or with an <code>await</code> in the middle</td>
 </tr>
 </tbody>
 </table></div>
-<h2 id="why-serializable-alone-is-only-partial">Why SERIALIZABLE alone is only partial</h2>
+<p>A <code>lock</code> from <code>asyncio</code> or <code>threading</code>, and <code>no_await</code>, only cover one process. With several
+workers, use a row lock or a conditional <code>UPDATE</code> instead.</p>
+<p>Suppressed candidates are not thrown away. <code>raceguard scan --format json</code> lists
+them under <code>guarded</code>, and <code>guarded_by</code> maps each guard to the ids it cleared.
+Writes that never needed a check, such as a conditional <code>UPDATE</code>, are listed
+too, so a false positive rate can be computed from one scan.</p>
+<h2 id="serializable-with-and-without-a-retry">SERIALIZABLE with and without a retry</h2>
 <p>PostgreSQL's Serializable Snapshot Isolation detects read-write dependency
-cycles and aborts one transaction with SQLSTATE 40001. It deliberately provides
-<strong>no automatic retry</strong>, because it cannot know what logic produced the
-statements, so the application must re-issue the whole transaction including
-the decision.</p>
-<p>Setting the isolation level and stopping there converts silent data corruption
-into user-visible 500s. That is better, and it is not correct. RaceGuard
-reports it as a partial guard and caps the finding at medium confidence.</p>
-<p>A retry wrapper completes the guard only if it is bounded, backs off, and
+cycles and aborts one transaction with SQLSTATE 40001. The data stays correct,
+so the candidate is suppressed. PostgreSQL deliberately provides <strong>no automatic
+retry</strong>, because it cannot know what logic produced the statements, so without
+one the losing request returns a 500. The suppressed record then carries
+<code>guard_partial: &quot;serializable isolation, no retry wrapper&quot;</code>. With a retry the
+guard is named <code>serializable+retry_wrapper</code>.</p>
+<p>A retry wrapper is only sound if it is bounded, backs off, and
 actually re-issues. An <code>except</code> that catches 40001 and continues silently
 discards that transaction's writes, which is a data-loss bug wearing the
 costume of a fix; that is its own hygiene finding,

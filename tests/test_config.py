@@ -137,3 +137,18 @@ def test_pinned_by_digest_detection():
     ).database.pinned_by_digest
     pinned = Config(app={"module": "m:a"}, database={"image": "postgres:17@sha256:abc"})
     assert pinned.database.pinned_by_digest
+
+
+def test_target_with_a_path_parameter_serves_the_scanned_template():
+    """`fix --target` and the CI gate matched route strings exactly, so a target
+    firing POST /teams/1/members never found the finding on
+    POST /teams/{team_id}/members and the fix had nothing to apply."""
+    from raceguard.config import Target
+
+    target = Target(id="t", route="POST /teams/1/members")
+    assert target.serves("POST /teams/{team_id}/members")
+    assert target.serves("POST /teams/1/members")
+    assert not target.serves("GET /teams/{team_id}/members")
+    assert not target.serves("POST /teams/{team_id}")
+    assert not target.serves("POST /teams/{team_id}/members/{member_id}")
+    assert not target.serves(None)

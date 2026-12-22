@@ -134,17 +134,17 @@ fixtures:
     invariant_kind: conservation
     why: "Awkward case: async def handler using a synchronous Session. The deposit is still a blind read-modify-write on balance with no guard anywhere on the path."
 
-  - file: vulnerable/lost_update_serializable_no_retry.py
+  - file: safe/serializable_no_retry.py
     handler: deposit_serializable
     route: "POST /accounts/{account_id}/deposit-serializable"
-    vulnerable: true
-    pattern: lost_update
-    expected_confidence: medium
-    guard: null
-    guard_partial: serializable
+    vulnerable: false
+    pattern: null
+    expected_confidence: high
+    guard: serializable
+    guard_partial: "serializable isolation, no retry wrapper"
     tables: [accounts]
     invariant_kind: conservation
-    why: "Engine isolation_level is SERIALIZABLE, which the guard table treats as only a partial guard; no retry wrapper catches the 40001 serialization failure, so this must not read as a full guard."
+    why: "Engine isolation_level is SERIALIZABLE, so PostgreSQL aborts one of two overlapping deposits and no update is lost. Nothing catches the 40001, so the loser sees a 500; the record keeps that as a note."
 
   - file: vulnerable/lost_update_helper_read.py
     handler: withdraw_helper_read
@@ -360,7 +360,7 @@ fixtures:
     guard_partial: null
     tables: [accounts]
     invariant_kind: conservation
-    why: "SERIALIZABLE isolation plus a retry_wrapper decorator that catches 40001 serialization failures and re-issues the whole transaction, completing the partial serializable guard. Pairs with vulnerable/lost_update_serializable_no_retry.py."
+    why: "SERIALIZABLE isolation plus a retry_wrapper decorator that catches 40001 serialization failures and re-issues the whole transaction, so the loser succeeds on the second try. Pairs with safe/serializable_no_retry.py."
 
   - file: safe/version_check_async_bridge.py
     handler: deposit_versioned_bridge

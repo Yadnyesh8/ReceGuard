@@ -318,13 +318,9 @@ def _run_targets(
 def findings_by_target(config: Config, findings) -> dict[str, str]:
     """target id -> the id of the finding on that route, highest confidence first."""
     best: dict[str, tuple[int, str]] = {}
-    by_route: dict[str, list] = {}
-    for finding in findings:
-        if finding.route:
-            by_route.setdefault(finding.route, []).append(finding)
     for target in config.targets:
-        for route in target.routes:
-            for finding in by_route.get(route, []):
+        for finding in findings:
+            if target.serves(finding.route):
                 rank = finding.confidence.rank()
                 if target.id not in best or rank > best[target.id][0]:
                     best[target.id] = (rank, finding.id)
@@ -347,7 +343,7 @@ def targets_in_diff(config: Config, findings, touched: set[str]) -> list[str]:
     changed_routes = {f.route for f in findings if f.files & set(touched) and f.route}
     selected: list[str] = []
     for target in config.targets:
-        if changed_routes.intersection(target.routes):
+        if any(target.serves(route) for route in changed_routes):
             selected.append(target.id)
         elif target.handler and _handler_file(target.handler) in touched:
             selected.append(target.id)

@@ -7,18 +7,26 @@ never touches the filesystem, and never decides suppression.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
-from ...contracts import CodeSpan, Confidence, Finding, Origin, Pattern
+from ...contracts import CodeSpan, Confidence, Finding, Origin, Pattern, Place
 from ..dataflow import Decision, HandlerAnalysis, Write
+from ..dataflow import Origin as Sited
 from ..matchers import (
-    FULL_GUARDS,
     GUARD_ADVISORY_LOCK,
+    GUARD_ATOMIC_EXPRESSION,
+    GUARD_CONDITIONAL_UPDATE,
+    GUARD_LOCK,
+    GUARD_ON_CONFLICT,
+    GUARD_REPEATABLE_READ,
     GUARD_SERIALIZABLE,
+    GUARD_UNIQUE_CONSTRAINT,
+    GUARD_VERSION_CHECK,
+    ROW_LOCKS,
     Site,
 )
-from ..project import Helper
+from ..project import Helper, ProjectIndex
 from ..routes import HandlerInfo
 
 
@@ -31,14 +39,20 @@ class RuleContext:
     source_lines: list[str]
     table_of_model: dict[str, str] = field(default_factory=dict)
     unique_keys: dict[str, list[tuple[str, ...]]] = field(default_factory=dict)
-    module_serializable: bool = False
-    module_retry_wrapper: bool = False
+    parents: dict[str, dict[str, str]] = field(default_factory=dict)
+    versioned: set[str] = field(default_factory=set)
+    isolation: set[str] = field(default_factory=set)  # of the engine in reach
+    index: ProjectIndex | None = None
     # (read, write) statement pairs already explained by a specific pattern.
     # ``lost_update`` is the fallback and must not restate them. Keyed by
     # execution position without the tie-break, so two sites on one line
     # (`execute(select(...)).scalar_one()`) are one statement, while statements
     # inside a cross-file helper, which all REPORT the same line, stay apart.
     claimed: set[tuple[tuple, tuple]] = field(default_factory=set)
+    # id(Write) of every write some rule has ruled on, cleared or not.
+    judged: set[int] = field(default_factory=set)
+    # (pattern, id(read)) with an open window already reported. One is enough.
+    settled: set[tuple[str, int]] = field(default_factory=set)
 
     # -- spans ---------------------------------------------------------
 
@@ -59,90 +73,153 @@ class RuleContext:
                 out.append(table)
         return out
 
-    # -- guard state ---------------------------------------------------
-
-    @property
-    def full_guards(self) -> set[str]:
-        return self.analysis.guards & FULL_GUARDS
-
-    @property
-    def serializable(self) -> bool:
-        return self.module_serializable or GUARD_SERIALIZABLE in self.analysis.guards
-
-    @property
-    def retry_wrapper(self) -> bool:
-        return self.module_retry_wrapper or self.analysis.has_retry_wrapper
-
     def claim(self, read: Site, write: Write | Site) -> None:
         self.claimed.add((read.seq[:-1], write.seq[:-1]))
 
     def is_claimed(self, read: Site, write: Write | Site) -> bool:
         return (read.seq[:-1], write.seq[:-1]) in self.claimed
 
-    def make_finding(
+    def is_settled(self, pattern: str, read: Site) -> bool:
+        return (pattern, id(read)) in self.settled
+
+    def report(
         self,
         *,
         pattern: Pattern,
         read: Site,
         write: Write,
         decision: Decision | None,
-        confidence: Confidence,
         explanation: str,
         models: list[str] | None = None,
         columns: list[str] | None = None,
-        guard_found: str | None = None,
-        guard_partial: str | None = None,
+        confidence: Confidence | None = None,
+        triage: Triage | None = None,
     ) -> Finding:
+        """The finding for one window, already triaged: ``suppressed`` with the
+        guard named when something on the path closes it."""
+        self.claim(read, write)
+        self.judged.add(id(write))
+        triage = triage or triage_window(self, read, write, decision)
+        if triage.guard is None:
+            self.settled.add((pattern, id(read)))
+        judged, why = base_confidence(self, read, write, decision, triage)
         used_models = models if models is not None else (read.models or write.models)
         tables = self.tables_for(used_models) or [m.lower() for m in used_models]
+        places = [self.analysis.origins.get(id(part)) for part in (read, decision, write)]
+        return self._finding(
+            pattern=pattern,
+            spans=[
+                self.span(read.line, read.end_line),
+                self.span(decision.line, decision.end_line) if decision else None,
+                self.span(write.line, write.end_line),
+            ],
+            places=places,
+            triage=triage,
+            confidence=confidence or judged,
+            explanation=f"{explanation}; {why}" if confidence is None else explanation,
+            tables=tables,
+            columns=columns or (write.columns or read.columns),
+        )
+
+    def report_lines(
+        self,
+        *,
+        pattern: Pattern,
+        lines: tuple[int, int | None, int],
+        places: list[Sited | None],
+        resource: str,
+        guard: str | None,
+        confidence: Confidence,
+        explanation: str,
+    ) -> Finding:
+        """A finding from bare lines, for windows that never touch a model."""
+        return self._finding(
+            pattern=pattern,
+            spans=[self.span(line, line) if line else None for line in lines],
+            places=places,
+            triage=Triage(guard),
+            confidence=confidence,
+            explanation=explanation,
+            tables=[],
+            columns=[resource],
+        )
+
+    def _finding(
+        self,
+        *,
+        pattern: Pattern,
+        spans: list[CodeSpan | None],
+        places: list[Sited | None],
+        triage: Triage,
+        confidence: Confidence,
+        explanation: str,
+        tables: list[str],
+        columns: list[str],
+    ) -> Finding:
+        read, decision, write = spans
+        assert read is not None and write is not None
+        check_at, guard_at, use_at = (_place(p) for p in places)
+        chain: list[str] = []
+        for place in places:
+            chain += [step for step in (place.chain if place else ()) if step not in chain]
+        why_not = f". Not cleared: {triage.gap}" if triage.gap and not triage.guard else ""
         return Finding(
-            id=Finding.make_id(self.file, self.handler.qualname, pattern, read.line),
+            id=Finding.make_id(self.file, self.handler.qualname, pattern, read.start_line),
             handler=self.handler.qualname,
             route=self.route,
             pattern=pattern,
-            read_site=self.span(read.line, read.end_line),
-            decision_site=self.span(decision.line, decision.end_line) if decision else None,
-            write_site=self.span(write.line, write.end_line),
-            guard_found=guard_found,
-            guard_partial=guard_partial,
+            read_site=read,
+            decision_site=decision,
+            write_site=write,
+            guard_found=triage.guard,
+            guard_partial=triage.partial,
             confidence=confidence,
-            explanation=explanation,
+            explanation=explanation + why_not,
             tables=tables,
-            columns=columns or (write.columns or read.columns),
+            columns=columns,
             is_async=self.handler.is_async,
-            related_files=sorted(
-                {h.file for h in _helpers_crossed(self, read, write, decision)} - {self.file}
-            ),
-            origin=self._origin(read, write, decision),
+            suppressed=triage.guard is not None,
+            suppression_reason=f"cleared by guard: {triage.guard}" if triage.guard else None,
+            related_files=sorted({p.file for p in places if p} - {self.file, ""}),
+            origin=_origin(places),
+            check_at=check_at,
+            guard_at=guard_at,
+            use_at=use_at,
+            call_chain=chain,
         )
 
-    def _origin(self, read: Site, write: Write, decision: Decision | None) -> Origin | None:
-        """One function in another file holding the read, the decision and the
-        write. Anything split across functions has no single place to patch."""
-        known = self.analysis.origins
-        parts = [known.get(id(p)) for p in (read, decision, write) if p is not None]
-        if not parts or any(p is None for p in parts):
-            return None
-        first = parts[0]
-        assert first is not None
-        if any((p.file, p.function) != (first.file, first.function) for p in parts if p):
-            return None
 
-        def span(part) -> CodeSpan | None:
-            at = known.get(id(part)) if part is not None else None
-            if at is None:
-                return None
-            return CodeSpan(file=at.file, start_line=at.start, end_line=at.end, snippet=at.snippet)
+def _place(at: Sited | None) -> Place | None:
+    if at is None or not at.file:
+        return None
+    return Place(
+        file=at.file,
+        start_line=at.start,
+        end_line=at.end,
+        snippet=at.snippet,
+        function=at.function,
+        is_async=at.is_async,
+    )
 
-        read_span, write_span = span(read), span(write)
-        assert read_span is not None and write_span is not None
-        return Origin(
-            function=first.function,
-            is_async=first.is_async,
-            read_site=read_span,
-            decision_site=span(decision),
-            write_site=write_span,
-        )
+
+def _origin(places: list[Sited | None]) -> Origin | None:
+    """One function in another file holding the read, the decision and the
+    write. Anything split across functions has no single place to patch."""
+    first = places[0]
+    known = [p for p in places if p is not None]
+    if first is None or places[2] is None or not first.foreign:
+        return None
+    if any(p.chain != first.chain for p in known):
+        return None
+    read, decision, write = (_place(p) for p in places)
+    assert read is not None and write is not None
+    return Origin(
+        function=first.function,
+        is_async=first.is_async,
+        read_site=read,
+        decision_site=decision,
+        write_site=write,
+    )
 
 
 RuleFn = Callable[[RuleContext], list[Finding]]
@@ -192,8 +269,14 @@ def linked(read: Site, write: Write, analysis: HandlerAnalysis) -> bool:
 
 
 def decision_between(read: Site, write: Write, analysis: HandlerAnalysis) -> Decision | None:
-    """The decision on the path: after the read, before the write, same taint."""
+    """The decision on the path: after the read, before the write, same taint.
+
+    A threshold wins, then a test of a column the write sets: in
+    ``if seat is None: 404`` then ``if seat.booked_by: 409`` the second one is
+    the guard, the first only loads the row.
+    """
     best: Decision | None = None
+    rank = -1
     for decision in analysis.decisions:
         # <=: in `if db.query(X).first():` the read IS the decision's test.
         if not (read.seq <= decision.seq < write.seq):
@@ -201,78 +284,297 @@ def decision_between(read: Site, write: Write, analysis: HandlerAnalysis) -> Dec
         for name in decision.tainted_names:
             taint = analysis.taints.get(name)
             if taint is not None and taint.origin is read:
-                if best is None or decision.is_threshold:
-                    best = decision
+                score = (
+                    2
+                    if decision.is_threshold
+                    else int(bool(set(decision.columns) & set(write.columns)))
+                )
+                if score > rank or score == 2:
+                    best, rank = decision, score
                 break
     return best
 
 
-def pair_guarded(ctx: RuleContext, read: Site, write: Write) -> bool:
-    """Is something on the path guarding the rows THIS pair touches?
+def windows(ctx: RuleContext) -> Iterator[tuple[Site, Write]]:
+    """Every write a request reaches after a read, in execution order."""
+    for read in ctx.analysis.reads:
+        for write in ctx.analysis.writes:
+            if after(read, write):
+                yield read, write
 
-    A row lock, an atomic UPDATE or a version check protects the table it
-    names and nothing else: `SELECT ... FROM accounts FOR UPDATE` does not
-    make a read-decide-write on `items` in the same handler atomic. A guard
-    whose table cannot be resolved (raw SQL, a statement built elsewhere) is
-    given the benefit of the doubt and covers everything.
+
+# -- synchronisation triage ----------------------------------------------
+
+SERIALIZABLE_NO_RETRY = "serializable isolation, no retry wrapper"
+OTHER_TABLE_GUARD = "a guard on a different table"
+REPEATABLE = "repeatable read isolation"
+UNCHECKED_VERSION = "a version predicate whose rowcount is never checked"
+
+# What a partial guard leaves open. Each one caps the finding at medium.
+_PARTIALS = {
+    OTHER_TABLE_GUARD: "protects this window only if every writer of these rows "
+    "takes that guard first",
+    REPEATABLE: "aborts a second writer of the same row but not a rule that spans rows",
+    UNCHECKED_VERSION: "drops the losing write while its request still reports success",
+}
+
+
+@dataclass
+class Triage:
+    """What the synchronisation on the path does for one window."""
+
+    guard: str | None = None  # closes it: the candidate is suppressed
+    partial: str | None = None  # helps, and is not enough
+    gap: str | None = None  # looks like a guard, and why it is not one
+
+
+def triage_window(ctx: RuleContext, read: Site, write: Write, decision: Decision | None) -> Triage:
+    """Is this window closed, and by what?
+
+    Judged per window, never per handler: a guard protects the check and the
+    write it covers and nothing else in the same function.
+    """
+    gaps: list[Triage] = []
+    for check in (_by_write, _by_row_lock, _by_unique_claim, _by_lock_block, _by_transaction):
+        verdict = check(ctx, read, write, decision)
+        if verdict.guard:
+            return verdict
+        gaps.append(verdict)
+    return Triage(
+        partial=next((g.partial for g in gaps if g.partial), None),
+        gap=next((g.gap for g in gaps if g.gap), None),
+    )
+
+
+def _before(guard: tuple, point: tuple) -> bool:
+    """Does the guard run no later than the statement at ``point``?"""
+    statement = point[:-1]
+    return guard[: len(statement)] <= statement
+
+
+def _by_write(ctx: RuleContext, read: Site, write: Write, decision: Decision | None) -> Triage:
+    """The write is safe on its own: conditional, versioned, or unique."""
+    if write.pinned:
+        if id(write.site) in ctx.analysis.checked:
+            return Triage(GUARD_VERSION_CHECK)
+        return Triage(partial=UNCHECKED_VERSION)
+    if write.site is None:
+        tables = ctx.tables_for(write.models)
+        if tables and set(tables) <= ctx.versioned:
+            return Triage(GUARD_VERSION_CHECK)
+        return Triage()
+    if write.site.construct in INSERTING and not (
+        write.site.construct == "raw_write" and write.sets
+    ):
+        if decision is not None and decision.is_threshold:
+            return Triage()  # uniqueness does not bound how many rows there are
+        if GUARD_ON_CONFLICT in write.guards:
+            return Triage(GUARD_ON_CONFLICT)
+        return _by_unique_index(ctx, read, write, decision)
+    if not write.sets or write.stale:
+        return Triage()
+    if write.tests & (write.sets | set(decision.columns if decision else ())):
+        return Triage(GUARD_ATOMIC_EXPRESSION if write.atomic else GUARD_CONDITIONAL_UPDATE)
+    if not write.atomic:
+        return Triage()
+    checked = set(decision.columns or read.columns) if decision else set()
+    if decision is not None and not decision.is_existence and (not checked or checked & write.sets):
+        return Triage(
+            gap=(
+                f"the UPDATE is atomic, but the check on {', '.join(sorted(write.sets))} runs "
+                f"before it and its WHERE does not repeat it"
+            )
+        )
+    return Triage(GUARD_ATOMIC_EXPRESSION)
+
+
+INSERTING = frozenset({"insert", "orm_add", "orm_add_all", "raw_write", "upsert"})
+
+
+def unique_on(ctx: RuleContext, models: list[str], keys: set[str]) -> bool | None:
+    """Does a unique index stop two rows with the same ``keys``?
+
+    None when nothing is known about the table, which is not evidence of a
+    missing constraint. With no ``keys`` any natural unique key counts.
+    """
+    tables = [ctx.table_of_model.get(m, m.lower()) for m in models]
+    for table in tables:
+        for unique in ctx.unique_keys.get(table, []):
+            covering = set(unique) - {"id", "pk"}
+            if covering and (not keys or covering <= keys):
+                return True
+    return False if tables and set(tables) <= set(ctx.parents) else None
+
+
+def _by_unique_index(
+    ctx: RuleContext, read: Site, write: Write, decision: Decision | None
+) -> Triage:
+    keys = {c for c in read.columns if c not in {"id", "pk"}} or {
+        c for c in (decision.columns if decision else ()) if c not in {"id", "pk"}
+    }
+    unique = unique_on(ctx, write.models or read.models, keys)
+    if unique or (unique is None and ctx.analysis.integrity_guarded):
+        return Triage(GUARD_UNIQUE_CONSTRAINT)
+    if ctx.analysis.integrity_guarded:
+        return Triage(
+            gap="IntegrityError is caught, but no unique constraint on "
+            f"{', '.join(sorted(keys)) or 'the looked-up key'} was found to raise it"
+        )
+    return Triage()
+
+
+def _by_row_lock(ctx: RuleContext, read: Site, write: Write, decision: Decision | None) -> Triage:
+    """A row lock protects the table it names, and what hangs off that row.
+
+    ``SELECT ... FROM accounts FOR UPDATE`` does not make a check-then-write
+    on ``items`` atomic. It does cover inserting children of the locked row. A
+    lock whose table cannot be resolved gets the benefit of the doubt.
     """
     models = set(read.models) | set(write.models)
-    for site in ctx.analysis.guard_sites:
-        if not site.guards & FULL_GUARDS:
+    point = (decision or write).seq
+    holders = [
+        (site, name, point)
+        for site in ctx.analysis.guard_sites
+        for name in sorted(site.guards & ROW_LOCKS)[:1]
+    ]
+    # An UPDATE holds its row until commit, so reading after one is reading
+    # under a lock.
+    holders += [
+        (w.site, GUARD_ATOMIC_EXPRESSION if w.atomic else GUARD_CONDITIONAL_UPDATE, read.seq)
+        for w in ctx.analysis.writes
+        if w.site is not None and w.site.construct == "update" and w.models and w is not write
+    ]
+    other = late = False
+    gap: str | None = None
+    for site, name, deadline in holders:
+        unknown = not models or not site.models
+        covers = unknown or models & set(site.models) or _child_of(ctx, write, site)
+        if covers and _before(site.seq, deadline):
+            if _released(ctx, site.seq, write.seq):
+                gap = "a commit in between releases the row lock before the write"
+            elif name in ROW_LOCKS and _already_read(ctx, read, write, decision, site):
+                gap = "the value was read before the row was locked, and not read again after"
+            else:
+                return Triage(name)
             continue
-        if not models or not site.models or models & set(site.models):
-            return True
-    return False
+        if name in ROW_LOCKS:
+            late, other = late or bool(covers), other or not covers
+    if gap:
+        return Triage(gap=gap)
+    if late:
+        return Triage(gap="the row lock is taken after the check it would have to cover")
+    return Triage(partial=OTHER_TABLE_GUARD if other else None)
 
 
-OTHER_TABLE_GUARD = "a guard on a different table"
+def _released(ctx: RuleContext, start: tuple, end: tuple) -> bool:
+    """Does the transaction end between these two points?"""
+    return any(start < release < end for release in ctx.analysis.releases)
 
 
-def partial_guard(ctx: RuleContext, read: Site, write: Write, partial: str | None) -> str | None:
-    """The partial-guard note for a pair that ``pair_guarded`` did not clear."""
-    if partial or not ctx.full_guards:
-        return partial
-    return OTHER_TABLE_GUARD
+def _already_read(
+    ctx: RuleContext, read: Site, write: Write, decision: Decision | None, lock: Site
+) -> bool:
+    """Is the row locked only after the value the request goes on to use?
 
-
-def guard_verdict(ctx: RuleContext) -> tuple[str | None, str | None]:
-    """(handler-wide full guard, partial guard note). A full guard: no finding.
-
-    Only guards that cover the whole handler are judged here: an advisory lock
-    (its key cannot be tied to a table) and SERIALIZABLE with a retry. Guards
-    that name a table are judged per pair by ``pair_guarded``.
-
-    SERIALIZABLE without a retry wrapper is explicitly a PARTIAL guard. It
-    converts silent data corruption into user visible 500s, which is better
-    but not correct, so it is reported at reduced confidence rather than
-    cleared.
+    Loading a row to see that it exists, then locking it, is fine. So is
+    ``refresh(row, with_for_update=True)``, which reads it again in place.
     """
-    if GUARD_ADVISORY_LOCK in ctx.analysis.guards:
-        return GUARD_ADVISORY_LOCK, None
-    if ctx.serializable:
-        if ctx.retry_wrapper:
-            return "serializable+retry_wrapper", None
-        return None, "serializable isolation, no retry wrapper"
-    return None, None
+    if lock is read or not read.seq[:-1] < lock.seq[:-1] or lock.method == "refresh":
+        return False
+    if decision is not None and (decision.is_threshold or set(decision.columns) - {"id", "pk"}):
+        return True
+    taints = ctx.analysis.taints
+    return write.derived and any(
+        name in taints and taints[name].origin is read for name in write.tainted_names
+    )
+
+
+def _child_of(ctx: RuleContext, write: Write, locked: Site) -> bool:
+    if write.site is None or write.site.construct not in INSERTING:
+        return False
+    tables = ctx.tables_for(write.models)
+    parents = set(ctx.tables_for(locked.models))
+    unknown = not tables or not parents or not set(tables) <= set(ctx.parents)
+    return unknown or any(parents & set(ctx.parents[t].values()) for t in tables)
+
+
+def _by_unique_claim(
+    ctx: RuleContext, read: Site, write: Write, decision: Decision | None
+) -> Triage:
+    """A row inserted in the same transaction that only one request can insert.
+
+    ``coupon.used = True`` beside ``add(Redemption(coupon_id=coupon.id))`` with
+    a unique ``coupon_id``: the second commit fails and takes the flip with it.
+    """
+    tables = set(ctx.tables_for(read.models))
+    for claim in ctx.analysis.writes:
+        if claim.site is None or claim.site.construct not in INSERTING or claim is write:
+            continue
+        for table in ctx.tables_for(claim.models):
+            for column, parent in ctx.parents.get(table, {}).items():
+                if parent in tables and (column,) in ctx.unique_keys.get(table, []):
+                    return Triage(GUARD_UNIQUE_CONSTRAINT)
+    return Triage()
+
+
+def _by_lock_block(ctx: RuleContext, read: Site, write: Write, decision: Decision | None) -> Triage:
+    held = ctx.analysis.held
+    common = held.get(read.seq, frozenset()) & held.get(write.seq, frozenset())
+    if not common:
+        return Triage()
+    row = ctx.analysis.row_keys.get(id(read), set())
+    keys = {block: ctx.analysis.lock_keys.get(block, set()) for block in common}
+    common = frozenset(b for b in common if not row or not keys[b] or _overlap(keys[b], row))
+    if not common:
+        return Triage(
+            gap=f"the lock is taken per {', '.join(sorted(set().union(*keys.values())))}, but "
+            f"the row is picked by {', '.join(sorted(row))}, so two requests can hold "
+            f"different locks for the same row"
+        )
+    commits = [c for c in ctx.analysis.commits if c > write.seq]
+    if commits and not any(common & held.get(c, frozenset()) for c in commits):
+        return Triage(gap="the lock is released before the transaction commits")
+    return Triage(GUARD_LOCK)
+
+
+def _overlap(left: set[str], right: set[str]) -> bool:
+    """``body`` and ``body.user_id`` may be the same key; two fields are not."""
+    return any(
+        f"{a}.".startswith(f"{b}.") or f"{b}.".startswith(f"{a}.") for a in left for b in right
+    )
+
+
+def _by_transaction(
+    ctx: RuleContext, read: Site, write: Write, decision: Decision | None
+) -> Triage:
+    """Advisory locks and isolation levels, which cover the whole transaction."""
+    started = ctx.isolation | {
+        g for s in ctx.analysis.guard_sites if _before(s.seq, read.seq) for g in s.guards
+    }
+    if GUARD_ADVISORY_LOCK in started:
+        return Triage(GUARD_ADVISORY_LOCK)
+    if _released(ctx, read.seq, write.seq):
+        return Triage()  # the check and the write are two transactions
+    if GUARD_SERIALIZABLE in started:
+        # PostgreSQL aborts one of the two, so the data stays right either way.
+        # Without a retry the loser gets a 500, which the note keeps visible.
+        if ctx.analysis.has_retry_wrapper:
+            return Triage("serializable+retry_wrapper")
+        return Triage(GUARD_SERIALIZABLE, partial=SERIALIZABLE_NO_RETRY)
+    return Triage(partial=REPEATABLE if GUARD_REPEATABLE_READ in started else None)
 
 
 def base_confidence(
-    ctx: RuleContext, read: Site, write: Write, decision, partial: str | None = None
+    ctx: RuleContext, read: Site, write: Write, decision: Decision | None, triage: Triage
 ) -> tuple[Confidence, str]:
     """Confidence policy from section 6.4, plus the sentence that explains it."""
     confidence, why = _base_confidence(ctx, read, write, decision)
-    if partial and confidence is Confidence.high:
+    if triage.partial in _PARTIALS and confidence is Confidence.high:
         # A partial guard is still something on the path. Reporting it at high
         # would overstate what the scanner actually knows.
         return (
             Confidence.medium,
-            f"{why}, but {partial} is present, which "
-            + (
-                "protects this window only if every writer of these rows takes that guard first"
-                if partial == OTHER_TABLE_GUARD
-                else "converts silent corruption into user visible errors "
-                "without making the sequence atomic"
-            ),
+            f"{why}, but {triage.partial} is present, which {_PARTIALS[triage.partial]}",
         )
     return confidence, why
 

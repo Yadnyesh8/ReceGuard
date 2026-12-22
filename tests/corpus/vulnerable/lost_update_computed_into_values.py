@@ -13,7 +13,5 @@ get_db = None
 @router.post("/accounts/{account_id}/credit")
 def credit(account_id: int, db: Session = Depends(get_db)):
     account = db.get(Account, account_id)
-    db.execute(
-        update(Account).where(Account.id == account_id).values(balance=account.balance + 5)
-    )
+    db.execute(update(Account).where(Account.id == account_id).values(balance=account.balance + 5))
     db.commit()

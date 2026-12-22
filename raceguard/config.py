@@ -87,6 +87,11 @@ class AppConfig(BaseModel):
     thread_pool_size: int = 40  # informational, used to warn on concurrency
     source_root: str = "."
     env: dict[str, str] = Field(default_factory=dict)
+    # Live verification boots `module` with uvicorn from a sandbox copy against
+    # the app's own database, and runs `reset` before every trial: a path
+    # ("POST /admin/reset") or a shell command run in the sandbox.
+    reset: str | None = None
+    python: str | None = None  # interpreter with the app's dependencies
 
     @model_validator(mode="after")
     def _need_a_boot_path(self) -> AppConfig:
@@ -162,6 +167,13 @@ class GroupMember(BaseModel):
     headers: dict[str, str] = Field(default_factory=dict)
 
 
+class SuccessCounter(BaseModel):
+    """A JSON value served by the app that must equal the number of 2xx."""
+
+    path: str  # "/admin/state"
+    key: str  # "cache_counter"
+
+
 class Target(BaseModel):
     id: str
     route: str | None = None
@@ -180,6 +192,12 @@ class Target(BaseModel):
     amplify_ms: int | None = None
     amplify_table: str | None = None
     finding_id: str | None = None
+    # Live checks, judged from the burst itself or the running app.
+    max_successes: int | None = None  # 2xx count must not exceed the seeded limit
+    success_counter: SuccessCounter | None = None  # app state must equal the 2xx count
+    # Requests that each touch their own row or key ({i}), so a patch check can
+    # tell a row lock from a lock that makes unrelated requests queue.
+    perf_payload: dict | None = None
 
     @model_validator(mode="after")
     def _route_or_group(self) -> Target:
@@ -194,6 +212,17 @@ class Target(BaseModel):
         """Every route this target fires, one for most, several for a group."""
         return [self.route] if self.route else [member.route for member in self.group]
 
+    def serves(self, route: str | None) -> bool:
+        """Does a scanned route template land on one of this target's routes?
+
+        The scanner reports ``POST /teams/{team_id}/members``; a target fires a
+        concrete ``POST /teams/1/members``. Comparing the strings misses every
+        route with a path parameter, so a ``{name}`` segment matches any value.
+        """
+        if not route:
+            return False
+        return any(_route_matches(route, own) for own in self.routes)
+
     def method_and_path(self) -> tuple[str, str]:
         if not self.route:
             raise ConfigError(f"target '{self.id}' has no single route (it is a group)")
@@ -203,6 +232,23 @@ class Target(BaseModel):
                 f"target '{self.id}': route must look like 'POST /orders', got {self.route!r}"
             )
         return parts[0].upper(), parts[1]
+
+
+def _route_matches(template: str, concrete: str) -> bool:
+    if template == concrete:
+        return True
+    t_method, _, t_path = template.partition(" ")
+    c_method, _, c_path = concrete.partition(" ")
+    if t_method.upper() != c_method.upper():
+        return False
+    t_parts = t_path.strip().rstrip("/").split("/")
+    c_parts = c_path.strip().split("?", 1)[0].rstrip("/").split("/")
+    if len(t_parts) != len(c_parts):
+        return False
+    return all(
+        t == c or (t.startswith("{") and t.endswith("}") and c)
+        for t, c in zip(t_parts, c_parts, strict=True)
+    )
 
 
 class HygieneConfig(BaseModel):

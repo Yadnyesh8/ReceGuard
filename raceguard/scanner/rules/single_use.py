@@ -14,14 +14,10 @@ from __future__ import annotations
 from ...contracts import Finding
 from .base import (
     RuleContext,
-    after,
-    base_confidence,
     decision_between,
-    guard_verdict,
     linked,
-    pair_guarded,
-    partial_guard,
     register,
+    windows,
 )
 
 _CONSUMPTION_WORDS = (
@@ -43,47 +39,36 @@ _CONSUMPTION_WORDS = (
 @register("single_use")
 def detect(ctx: RuleContext) -> list[Finding]:
     findings: list[Finding] = []
-    guard, partial = guard_verdict(ctx)
-    if guard:
-        return []
-
-    for read in ctx.analysis.reads:
-        for write in ctx.analysis.writes:
-            if not after(read, write):
-                continue
-            if not linked(read, write, ctx.analysis):
-                continue
-            if pair_guarded(ctx, read, write):
-                continue
-            note = partial_guard(ctx, read, write, partial)
-            if write.guards & {"atomic_expression", "with_for_update", "raw_for_update"}:
-                continue
-            decision = decision_between(read, write, ctx.analysis)
-            if decision is None or decision.is_threshold:
-                continue
-            column = _consumption_column(decision, write)
-            if column is None:
-                continue
-
-            ctx.claim(read, write)
-            confidence, why = base_confidence(ctx, read, write, decision, note)
-            findings.append(
-                ctx.make_finding(
-                    pattern="single_use",
-                    read=read,
-                    write=write,
-                    decision=decision,
-                    confidence=confidence,
-                    guard_partial=note,
-                    columns=[column],
-                    explanation=(
-                        f"'{column}' is checked and then flipped in the same "
-                        f"handler, so two overlapping requests can both consume "
-                        f"the same one time value; " + why
-                    ),
-                )
+    for read, write in windows(ctx):
+        if ctx.is_settled("single_use", read) or not linked(read, write, ctx.analysis):
+            continue
+        decision = decision_between(read, write, ctx.analysis)
+        if decision is None or decision.is_threshold:
+            continue
+        column = _consumption_column(decision, write)
+        if column is None:
+            continue
+        # `if coupon is None: 404` then `coupon.used = True` tests that the
+        # row exists, not that it is unused: nothing is consumed twice
+        # unless the decision read the flag the write flips.
+        if decision.columns and column not in decision.columns:
+            continue
+        if not decision.columns and decision.is_existence and not _deletes(write):
+            continue
+        findings.append(
+            ctx.report(
+                pattern="single_use",
+                read=read,
+                write=write,
+                decision=decision,
+                columns=[column],
+                explanation=(
+                    f"'{column}' is checked and then flipped in the same "
+                    f"handler, so two overlapping requests can both consume "
+                    f"the same one time value"
+                ),
             )
-            break
+        )
     return findings
 
 
@@ -91,10 +76,13 @@ def _consumption_column(decision, write) -> str | None:
     # The write has to consume something. `if not user.is_active: raise` then
     # `user.name = body.name` tests a state word and flips nothing; deleting
     # the row is the one write that consumes it without naming a column.
-    deletes = write.site is not None and write.site.construct in {"orm_delete", "delete"}
-    candidates = list(write.columns) + (list(decision.columns) if deletes else [])
+    candidates = list(write.columns) + (list(decision.columns) if _deletes(write) else [])
     for name in candidates:
         lowered = name.lower()
         if any(word in lowered for word in _CONSUMPTION_WORDS):
             return name
     return None
+
+
+def _deletes(write) -> bool:
+    return write.site is not None and write.site.construct in {"orm_delete", "delete"}

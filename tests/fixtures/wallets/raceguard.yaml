@@ -1,0 +1,17 @@
+version: 1
+app:
+  module: main:app
+  reset: POST /admin/reset
+targets:
+  - id: withdraw
+    route: POST /wallets/withdraw
+    payload: {wallet_id: 1, amount: 60}
+    perf_payload: {wallet_id: "{i}", amount: 60}
+    invariant:
+      kind: conservation
+      table: wallets
+      predicate: balance plus withdrawals stays at 100
+      check_sql: >-
+        SELECT w.balance, coalesce(sum(x.amount), 0) FROM wallets w
+        LEFT JOIN withdrawals x ON x.wallet_id = w.id
+        GROUP BY w.id HAVING w.balance + coalesce(sum(x.amount), 0) <> 100

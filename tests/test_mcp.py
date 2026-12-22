@@ -310,6 +310,9 @@ def test_every_tool_is_listed_with_cost_and_annotations():
                 "get_run",
                 "doctor",
                 "verify_handler",
+                "verify_finding",
+                "verify_patch",
+                "export_findings",
             }
             for name, tool in by_name.items():
                 first = tool["description"].strip().splitlines()[0]
@@ -317,6 +320,9 @@ def test_every_tool_is_listed_with_cost_and_annotations():
             assert by_name["suggest_fix"]["annotations"]["readOnlyHint"] is True
             assert by_name["verify_handler"]["annotations"]["readOnlyHint"] is False
             assert by_name["verify_handler"]["annotations"]["destructiveHint"] is False
+            for name in ("verify_finding", "verify_patch", "export_findings"):
+                assert by_name[name]["annotations"]["destructiveHint"] is False, name
+                assert by_name[name]["inputSchema"]["type"] == "object", name
 
     asyncio.run(go())
 

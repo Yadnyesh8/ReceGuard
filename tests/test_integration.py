@@ -233,9 +233,7 @@ def test_no_amplify_runs_the_natural_phase_alone(context):
     invariant = derive_for_target(
         config, target, admin_url=run.admin_url, template=config.database.template_name
     )
-    verdict, second = asyncio.run(
-        verify_two_phase(run, target, invariant, amplify=False, trials=2)
-    )
+    verdict, second = asyncio.run(verify_two_phase(run, target, invariant, amplify=False, trials=2))
     assert second is None
     assert verdict.amplified is False
 

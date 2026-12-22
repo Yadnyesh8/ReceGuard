@@ -101,9 +101,26 @@ sends only later changes, and runs the tools there. Adds
 and <code>.env.example</code>. See <code>docs/mcp.md</code>.</li>
 <li>Documentation pages on the website, built from the README and <code>docs/</code>, with a
 command reference generated from the CLI and a page on the hygiene rules.</li>
+<li>Findings name where the check, the guard and the write really are
+(<code>check_at</code>, <code>guard_at</code>, <code>use_at</code>), with the <code>call_chain</code> from the route to
+each, when they sit in different files. MCP candidates carry the same as
+<code>check_file</code>, <code>guard_file</code>, <code>use_file</code> and <code>call_chain</code>.</li>
+<li>Live verification on PostgreSQL returns <code>state_diff</code>, the rows each burst
+removed and added per table, and every result carries <code>timings</code>: <code>upload_ms</code>,
+<code>delta_sync_ms</code>, <code>static_ms</code>, <code>sandbox_boot_ms</code>, <code>dynamic_ms</code>.</li>
+<li><code>verify_patch</code> requires three gates. It now also bursts with the delay inside
+the new guard, compares valid requests with the unpatched code, and reports
+req/s, p50 and p95 before and after. New statuses:
+<code>RESOLVED_WITH_PERF_WARNING</code> for a correct fix whose lock makes unrelated
+requests queue (set <code>perf_payload</code> on the target), and <code>INCONCLUSIVE</code> when no
+guard can be recognised or the burst cannot run.</li>
+<li>Ranked fixes carry <code>remediation</code>, <code>latency</code> and an <code>example</code> in the finding's
+own names, including for races no single diff can close.</li>
 <li><code>POST /v1/workspaces/upload</code> returns the SHA-256 of every file it stored.</li>
-<li>Documentation pages on the website, built from the README and <code>docs/</code>, with a
-command reference generated from the CLI and a page on the hygiene rules.</li>
+<li>Memory and file races are followed into helpers, and into methods of an
+object a module creates once (<code>orders = OrderService()</code>).</li>
+<li><code>ScanResult.guarded_by</code>: the ids of suppressed safe controls per guard,
+including writes that are safe on their own.</li>
 <li>The scanner follows calls out of the route body, up to three deep and into
 any scanned module: imported functions, <code>module.func</code>, <code>Class(...).method</code>,
 <code>instance.method</code>, <code>self.method</code>, <code>self.attr.method</code>, and <code>Depends(loader)</code>
@@ -135,12 +152,25 @@ needs one, because applying means reverifying.</li>
 <h3 id="changed">Changed</h3>
 <ul>
 <li>
+<p>Guards are judged per window instead of per handler. Newly recognised: a
+shared lock held over a database window, a conditional <code>UPDATE</code>,
+<code>version_id_col</code>, unique indexes that only a migration declares, and
+isolation set through <code>execution_options</code>. No longer accepted: an atomic
+<code>UPDATE</code> behind an unlocked check it does not repeat, a version predicate
+whose rowcount is ignored, <code>except IntegrityError</code> with no unique constraint,
+a row lock taken after the check, and another handler's isolation level.</p>
+</li>
+<li>
+<p>SERIALIZABLE without a retry is suppressed, with a note, instead of reported
+at medium confidence. REPEATABLE READ is only a partial guard.</p>
+</li>
+<li>
 <p>A row lock, atomic <code>UPDATE</code> or version check now clears only windows on the
 table it names. A lock on <code>accounts</code> used to silence a read-decide-write on
 <code>items</code> in the same handler; that window is now reported at medium with
-<code>guard_partial: a guard on a different table</code>. <code>aggregate_limit</code> and
-<code>duplicate_insert</code> keep the handler-wide rule, since locking the parent row
-is their standard guard.</p>
+<code>guard_partial: a guard on a different table</code>. For <code>aggregate_limit</code> and
+<code>duplicate_insert</code>, a lock on the parent row counts, since that is their
+standard guard.</p>
 </li>
 <li>
 <p>Scanning a subset of files (pre-commit) analyses the whole project for
@@ -200,6 +230,20 @@ parsed but never checked, so a read-only token could run project code. Add
 </ul>
 <h3 id="fixed">Fixed</h3>
 <ul>
+<li>A call given an f-string, such as <code>Conflict(f&quot;only {n} left&quot;)</code> or
+<code>log.info(f&quot;...&quot;)</code>, no longer counts as SQL built at runtime. It used to drop
+every finding on the route to low confidence, which the default output hides.</li>
+<li>Races the scanner missed: rows read with <code>session.get_one</code>, reads used directly
+inside a test (<code>if await repo.count(db) &gt;= 5</code>), rows loaded in a comprehension,
+columns tested through a model <code>@property</code>, and work done in a nested function.</li>
+<li>Locks that do not protect no longer clear a finding: a row lock taken after the
+value was read, a row lock that a commit lets go of before the write, and a lock
+keyed by something other than the row.</li>
+<li>Correct fixes that <code>verify_patch</code> refused: an exclusive create inside a nested
+function passed to <code>asyncio.to_thread</code>, a lock taken through your own
+<code>@contextmanager</code>, and memory checked and written with no <code>await</code> in between
+(the new <code>no_await</code> guard). For the last one the test delay now blocks instead of
+awaiting, since an added <code>await</code> would have created the race.</li>
 <li>Amplification sleeps after the read, not before it, on every SQLAlchemy engine
 including async ones, and a run where it never fired is reported as natural
 timing. It used to attach only to modules named <code>shop</code>, <code>app</code> or <code>src</code> and

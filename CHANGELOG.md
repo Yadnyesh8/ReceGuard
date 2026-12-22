@@ -23,9 +23,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and `.env.example`. See `docs/mcp.md`.
 - Documentation pages on the website, built from the README and `docs/`, with a
   command reference generated from the CLI and a page on the hygiene rules.
+- Findings name where the check, the guard and the write really are
+  (`check_at`, `guard_at`, `use_at`), with the `call_chain` from the route to
+  each, when they sit in different files. MCP candidates carry the same as
+  `check_file`, `guard_file`, `use_file` and `call_chain`.
+- Live verification on PostgreSQL returns `state_diff`, the rows each burst
+  removed and added per table, and every result carries `timings`: `upload_ms`,
+  `delta_sync_ms`, `static_ms`, `sandbox_boot_ms`, `dynamic_ms`.
+- `verify_patch` requires three gates. It now also bursts with the delay inside
+  the new guard, compares valid requests with the unpatched code, and reports
+  req/s, p50 and p95 before and after. New statuses:
+  `RESOLVED_WITH_PERF_WARNING` for a correct fix whose lock makes unrelated
+  requests queue (set `perf_payload` on the target), and `INCONCLUSIVE` when no
+  guard can be recognised or the burst cannot run.
+- Ranked fixes carry `remediation`, `latency` and an `example` in the finding's
+  own names, including for races no single diff can close.
 - `POST /v1/workspaces/upload` returns the SHA-256 of every file it stored.
-- Documentation pages on the website, built from the README and `docs/`, with a
-  command reference generated from the CLI and a page on the hygiene rules.
+- Memory and file races are followed into helpers, and into methods of an
+  object a module creates once (`orders = OrderService()`).
+- `ScanResult.guarded_by`: the ids of suppressed safe controls per guard,
+  including writes that are safe on their own.
 - The scanner follows calls out of the route body, up to three deep and into
   any scanned module: imported functions, `module.func`, `Class(...).method`,
   `instance.method`, `self.method`, `self.attr.method`, and `Depends(loader)`
@@ -56,12 +73,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Guards are judged per window instead of per handler. Newly recognised: a
+  shared lock held over a database window, a conditional `UPDATE`,
+  `version_id_col`, unique indexes that only a migration declares, and
+  isolation set through `execution_options`. No longer accepted: an atomic
+  `UPDATE` behind an unlocked check it does not repeat, a version predicate
+  whose rowcount is ignored, `except IntegrityError` with no unique constraint,
+  a row lock taken after the check, and another handler's isolation level.
+- SERIALIZABLE without a retry is suppressed, with a note, instead of reported
+  at medium confidence. REPEATABLE READ is only a partial guard.
 - A row lock, atomic `UPDATE` or version check now clears only windows on the
   table it names. A lock on `accounts` used to silence a read-decide-write on
   `items` in the same handler; that window is now reported at medium with
-  `guard_partial: a guard on a different table`. `aggregate_limit` and
-  `duplicate_insert` keep the handler-wide rule, since locking the parent row
-  is their standard guard.
+  `guard_partial: a guard on a different table`. For `aggregate_limit` and
+  `duplicate_insert`, a lock on the parent row counts, since that is their
+  standard guard.
 - Scanning a subset of files (pre-commit) analyses the whole project for
   context and reports what touches those files, so a staged service file
   surfaces the route that reaches it. File arguments resolve against the
@@ -109,6 +135,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A call given an f-string, such as `Conflict(f"only {n} left")` or
+  `log.info(f"...")`, no longer counts as SQL built at runtime. It used to drop
+  every finding on the route to low confidence, which the default output hides.
+- Races the scanner missed: rows read with `session.get_one`, reads used directly
+  inside a test (`if await repo.count(db) >= 5`), rows loaded in a comprehension,
+  columns tested through a model `@property`, and work done in a nested function.
+- Locks that do not protect no longer clear a finding: a row lock taken after the
+  value was read, a row lock that a commit lets go of before the write, and a lock
+  keyed by something other than the row.
+- Correct fixes that `verify_patch` refused: an exclusive create inside a nested
+  function passed to `asyncio.to_thread`, a lock taken through your own
+  `@contextmanager`, and memory checked and written with no `await` in between
+  (the new `no_await` guard). For the last one the test delay now blocks instead of
+  awaiting, since an added `await` would have created the race.
 - Amplification sleeps after the read, not before it, on every SQLAlchemy engine
   including async ones, and a run where it never fired is reported as natural
   timing. It used to attach only to modules named `shop`, `app` or `src` and

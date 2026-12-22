@@ -63,6 +63,7 @@ raceguard fix [OPTIONS]
 | `--finding` |  | Finding id from a scan. |
 | `--rule` |  | A hygiene rule, e.g. missing_rate_limit. |
 | `--apply` |  | Apply, reverify, and run your tests. |
+| `--strategy` |  | Use one of the ranked alternatives instead of the table's pick. |
 | `--path` | `.` | Project root, used without a config. |
 | `--config`, `-c` |  | Path to raceguard.yaml; found automatically when unset. |
 | `--verbose`, `-v` |  | Show debug logging. |

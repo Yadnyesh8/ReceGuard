@@ -9,6 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from ..cloud.workspace_manager import WorkspaceManager
+from ..contracts import PerfSample
 from ..sync.client import CloudClient
 from .budget import Budget
 from .sandbox import Sandbox, current_sandbox
@@ -83,11 +84,20 @@ class Runtime:
     metrics: Metrics = field(default_factory=Metrics)
     workspaces: WorkspaceManager | None = None  # http: code uploaded to this server
     cloud: CloudClient | None = None  # stdio: the server this one sends code to
+    # (project root, target id) -> how the code ran when its race was confirmed.
+    # ponytail: kept in this process, so a restart loses the comparison.
+    baselines: dict[tuple[str, str], PerfSample] = field(default_factory=dict)
 
     @property
     def sandbox(self) -> Sandbox:
         """The uploaded workspace this call names, else the project root."""
         return current_sandbox.get() or self.project
+
+    def remember(self, root: str, target_id: str, sample: PerfSample) -> None:
+        """The first sample stays: a second confirmation may follow a partial patch."""
+        self.baselines.setdefault((root, target_id), sample)
+        if len(self.baselines) > 1000:
+            self.baselines.pop(next(iter(self.baselines)))
 
     @classmethod
     def from_settings(cls, settings: MCPSettings) -> Runtime:

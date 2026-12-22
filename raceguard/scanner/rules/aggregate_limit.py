@@ -15,67 +15,46 @@ import libcst as cst
 from ...contracts import Finding
 from ..matchers import dotted
 from .base import (
+    INSERTING,
     RuleContext,
-    after,
-    base_confidence,
     decision_between,
-    guard_verdict,
     register,
+    windows,
 )
 
 _AGGREGATES = {"count", "sum", "avg", "min", "max", "total"}
-_INSERTING = {"insert", "orm_add", "orm_add_all", "raw_write", "upsert"}
 
 
 @register("aggregate_limit")
 def detect(ctx: RuleContext) -> list[Finding]:
     findings: list[Finding] = []
-    guard, partial = guard_verdict(ctx)
-    # Handler-wide on purpose: locking the parent row is the standard guard for
-    # a rule that spans its children, so a lock on another table does count.
-    if guard or ctx.full_guards:
-        return []
-
-    for read in ctx.analysis.reads:
-        if not _is_aggregate(read):
+    for read, write in windows(ctx):
+        if ctx.is_settled("aggregate_limit", read) or not _is_aggregate(read) or write.site is None:
             continue
-        for write in ctx.analysis.writes:
-            if not after(read, write):
-                continue
-            if write.site is None or write.site.construct not in _INSERTING:
-                continue
-            if write.guards & {"advisory_lock", "with_for_update", "raw_for_update"}:
-                continue
-            if "advisory_lock" in ctx.analysis.guards:
-                continue
-            decision = decision_between(read, write, ctx.analysis)
-            if decision is None or not decision.is_threshold:
-                continue
-
-            ctx.claim(read, write)
-            confidence, why = base_confidence(ctx, read, write, decision, partial)
-            findings.append(
-                ctx.make_finding(
-                    pattern="aggregate_limit",
-                    read=read,
-                    write=write,
-                    decision=decision,
-                    confidence=confidence,
-                    guard_partial=partial,
-                    models=write.models or read.models,
-                    explanation=(
-                        "a count across rows is compared against a limit and then "
-                        "another row is added, so no single row carries the "
-                        "decision; " + why
-                    ),
-                )
+        if write.site.construct not in INSERTING:
+            continue
+        decision = decision_between(read, write, ctx.analysis)
+        if decision is None or not decision.is_threshold:
+            continue
+        findings.append(
+            ctx.report(
+                pattern="aggregate_limit",
+                read=read,
+                write=write,
+                decision=decision,
+                models=write.models or read.models,
+                explanation=(
+                    "a count across rows is compared against a limit and then "
+                    "another row is added, so no single row carries the "
+                    "decision"
+                ),
             )
-            break
+        )
     return findings
 
 
 def _is_aggregate(read) -> bool:
-    if read.method in _AGGREGATES:
+    if read.method in _AGGREGATES or read.aggregate:
         return True
     if read.raw_sql and any(f"{fn}(" in read.raw_sql.lower() for fn in _AGGREGATES):
         return True

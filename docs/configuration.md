@@ -90,6 +90,8 @@ Everything here has a default, so add a line only to change one.
 |---|---|---|
 | `app.source_root` | `.` | where `fix --rule missing_rate_limit` writes the limiter |
 | `app.env` | `{}` | extra environment variables for the app under test |
+| `app.reset` | unset | live mode: `POST /admin/reset` (or `/path`) or a shell command run before every burst |
+| `app.python` | the running one | live mode: the interpreter that runs uvicorn |
 | `database.template_name` | `rg_template` | name of the migrated database each trial is copied from |
 | `defaults.run_budget_s` | 1800 | wall clock cap for a whole run, across all targets |
 | `governor.refill_per_second` | 20 | sustained outbound request rate |
@@ -102,7 +104,12 @@ Everything here has a default, so add a line only to change one.
 
 Any target can override `concurrency`, `trials`, `mode`, `sync`, `amplify` and
 `amplify_ms`. It can also set `amplify_table`, the table whose first read is
-delayed, when that is not the invariant's own table.
+delayed, when that is not the invariant's own table. For [live
+verification](mcp.md#live-verification), where state is not in a table, a
+target can set `max_successes` (at most that many 2xx) or `success_counter`
+(`path` and `key`: a GET whose value must equal the number of 2xx).
+`perf_payload` is an optional second payload whose requests each touch their own
+row or key; `verify_patch` uses it to spot a lock that is too coarse.
 
 An `invariant` also takes `check_sql` and `params`, `key_columns` for the two
 grouped kinds, `expected_total` for `conservation`, and `limit` for

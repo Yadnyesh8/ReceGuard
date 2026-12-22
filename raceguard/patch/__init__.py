@@ -30,16 +30,24 @@ import libcst as cst
 from libcst.codemod import CodemodContext
 
 from ..config import Config, Target, command_environment
-from ..contracts import Finding, Invariant, Migration, Patch, Verdict
+from ..contracts import (
+    Finding,
+    Invariant,
+    Migration,
+    Patch,
+    Strategy,
+    StrategyOption,
+    Verdict,
+)
 from ..errors import ConfigError, UsageError
 from . import migrations as migration_ops
 from .codemods import COMMANDS
 from .codemods.base import PatchTarget
-from .strategies import Decision, choose
+from .strategies import COSTS, Decision, choose, ranked
 
 log = logging.getLogger("raceguard.patch")
 
-__all__ = ["propose", "apply_patch", "choose"]
+__all__ = ["propose", "advise", "apply_patch", "choose"]
 
 _PK_HINT = re.compile(r"\.get\(\s*\w+\s*,\s*([A-Za-z_][\w.]*)")
 _WHERE_PK = re.compile(r"\.(?:id|pk)\s*==\s*([A-Za-z_][\w.]*)")
@@ -102,6 +110,28 @@ def build_target(finding: Finding, invariant: Invariant | None) -> PatchTarget:
     )
 
 
+def _names(target: PatchTarget) -> dict[str, str]:
+    return {
+        "model": target.model,
+        "column": target.column,
+        "key": target.pk_value,
+        "amount": target.amount,
+        "session": target.session,
+        "lock_key": target.lock_key,
+    }
+
+
+def advise(finding: Finding, invariant: Invariant | None = None) -> list[StrategyOption]:
+    """The ranked fixes on their own, for a window no single diff can close too."""
+    true = {
+        "read_site": finding.check_at or finding.read_site,
+        "decision_site": finding.guard_at or finding.decision_site,
+        "write_site": finding.use_at or finding.write_site,
+    }
+    target = build_target(finding.model_copy(update=true), invariant)
+    return ranked(finding, invariant, choose(finding, invariant).strategy, _names(target))
+
+
 def _first_model(finding: Finding, blob: str) -> str:
     for match in re.finditer(r"\b([A-Z][A-Za-z0-9_]+)\b", blob):
         name = match.group(1)
@@ -148,8 +178,14 @@ def propose(
     *,
     root: Path | str = ".",
     rationale: str | None = None,
+    strategy: Strategy | None = None,
 ) -> Patch:
-    """Produce an unapplied unified diff plus a rationale. Never writes to disk."""
+    """Produce an unapplied unified diff plus a rationale. Never writes to disk.
+
+    ``strategy`` overrides the decision table with one of the ranked
+    alternatives. The diff is then that strategy's rewrite, and --apply still
+    reverifies it, so a poor choice is discarded rather than kept.
+    """
     root = Path(root)
     shown = finding
     if finding.origin is not None:
@@ -166,23 +202,41 @@ def propose(
         )
     decision = choose(finding, invariant)
     target = build_target(finding, invariant)
+    alternatives = ranked(finding, invariant, decision.strategy, _names(target))
+    if strategy is not None and strategy != decision.strategy:
+        if strategy not in COSTS:
+            raise UsageError(f"unknown strategy {strategy!r}", hint="one of: " + ", ".join(COSTS))
+        _cost, prefer_when, migration = COSTS[strategy]
+        decision = Decision(
+            strategy=strategy,
+            reason=(
+                f"chosen over the table's pick ({decision.strategy}). Prefer it when {prefer_when}."
+            ),
+            needs_migration=migration,
+        )
+        alternatives = ranked(finding, invariant, strategy, _names(target))
 
     source_path = root / finding.read_site.file
     if not source_path.is_file():
         raise ConfigError(f"cannot patch {finding.read_site.file}: file not found under {root}")
     original = source_path.read_text(encoding="utf-8")
 
-    command_class = COMMANDS[decision.strategy]
-    context = CodemodContext(filename=str(source_path))
-    command = command_class(context, target)
-    try:
-        module = cst.parse_module(original)
-        transformed = command.transform_module(module)
-        new_source = transformed.code
-    except Exception as exc:  # noqa: BLE001 - a failed codemod is a no-diff, not a crash
-        log.warning("codemod %s failed on %s: %r", decision.strategy, source_path, exc)
-        new_source = original
-        command.notes.append(f"the transformation could not be applied cleanly: {exc!r}")
+    command_class = COMMANDS.get(decision.strategy)
+    new_source = original
+    notes: list[str] = []
+    if command_class is None:
+        notes.append(
+            f"{decision.strategy} has no automatic rewrite; apply it by hand as the "
+            f"rationale describes, then run verify_patch"
+        )
+    else:
+        command = command_class(CodemodContext(filename=str(source_path)), target)
+        try:
+            new_source = command.transform_module(cst.parse_module(original)).code
+        except Exception as exc:  # noqa: BLE001 - a failed codemod is a no-diff, not a crash
+            log.warning("codemod %s failed on %s: %r", decision.strategy, source_path, exc)
+            command.notes.append(f"the transformation could not be applied cleanly: {exc!r}")
+        notes.extend(command.notes)
 
     diff = "".join(
         difflib.unified_diff(
@@ -194,7 +248,6 @@ def propose(
         )
     )
 
-    notes = list(command.notes)
     if shown.origin is not None:
         notes.append(
             f"the window reported at {shown.read_site.file}:{shown.read_site.start_line} "
@@ -209,7 +262,7 @@ def propose(
             "(with_for_update on that read), or move the check and the write "
             "into one conditional UPDATE"
         )
-    if not diff:
+    if not diff and command_class is not None:
         notes.append(
             "no textual change was produced; the handler shape did not match what "
             "this strategy rewrites, so nothing is proposed rather than something "
@@ -221,6 +274,7 @@ def propose(
         strategy=decision.strategy,
         diff=diff,
         rationale=rationale or decision.reason,
+        alternatives=alternatives,
         migration=migration_for(decision, target, invariant),
         notes=notes,
     )

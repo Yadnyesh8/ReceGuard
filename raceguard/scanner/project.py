@@ -69,6 +69,7 @@ class ModuleInfo:
 
 # What a dotted name resolves to.
 # ("func", Helper) | ("class", (ModuleInfo, str)) | ("module", ModuleInfo)
+# | ("instance", ClassRef) for an object a module creates once
 Symbol = tuple[str, Any]
 ClassRef = tuple[str, str]  # (module name, class name)
 # A call target, and the class of the object it was called on. The receiver
@@ -90,7 +91,7 @@ class ProjectIndex:
         self._relative = _relative
         self._external: dict[str, str | None] = {}
         self._text: dict[str, str] = {}
-        self._serializable: dict[str, bool] = {}
+        self._isolation: dict[str, str | None] = {}
         self._subclasses: dict[ClassRef, list[ClassRef]] = {}
         self._loaded: dict[str, ModuleInfo | None] = {}
         self._attrs: dict[ClassRef, dict[str, ClassRef]] = {}
@@ -178,26 +179,22 @@ class ProjectIndex:
                 self._text[name] = ""
         return self._text[name]
 
-    def serializable(self, name: str) -> bool:
-        """Does this module configure an engine or session at SERIALIZABLE?"""
-        if name not in self._serializable:
-            from .matchers import is_isolation_serializable
+    def isolation(self, name: str) -> str | None:
+        """The isolation guard this module's engine or sessions are opened with."""
+        if name not in self._isolation:
+            from .matchers import engine_isolation
 
-            lowered = self.text(name).lower()
-            hit = False
-            if "isolation" in lowered or "serializable" in lowered:
-                info = self.load(name)
-                hit = info is not None and is_isolation_serializable(info.tree)
-            self._serializable[name] = hit
-        return self._serializable[name]
+            info = self.load(name) if "isolation" in self.text(name).lower() else None
+            self._isolation[name] = engine_isolation(info.tree) if info else None
+        return self._isolation[name]
 
-    def engine_serializable(self, modules: set[str]) -> bool:
-        """Is a SERIALIZABLE engine within reach of code in these modules?
+    def engine_isolation(self, modules: set[str]) -> set[str]:
+        """Isolation guards of the engines within reach of code in these modules.
 
         The engine lives in ``db.py``, the handlers somewhere else. A handler
         is under it when a module it runs code from configures it, or imports
         directly from the module that does. Project-wide would be wrong: one
-        reporting engine would then demote every finding in the application.
+        reporting engine would then clear every finding in the application.
         """
         reach = set(modules)
         for name in modules:
@@ -209,7 +206,13 @@ class ProjectIndex:
                     target = self.find(dotted)
                     if target:
                         reach.add(target)
-        return any(self.serializable(name) for name in reach)
+        opened = {
+            self.isolation(name)
+            for name in reach
+            if self.isolation(name) or re.search(r"create_(async_)?engine\(", self.text(name))
+        }
+        # An ordinary engine is in reach too: no telling which one is used.
+        return set() if None in opened else {level for level in opened if level}
 
     def load(self, name: str) -> ModuleInfo | None:
         if name in self._loaded:
@@ -307,6 +310,12 @@ class ProjectIndex:
             return ("func", info.functions[name])
         if name in info.classes:
             return ("class", (info, name))
+        made = info.aliases.get(name)  # `orders = OrderService()` at module level
+        if isinstance(made, cst.Call):
+            cls = _dotted(made.func)
+            if cls and cls.split(".")[0] not in info.aliases:
+                ref = self.resolve_class(module, cls)
+                return ("instance", ref) if ref else None
         if name in info.imports and depth < 4:  # re-exports through __init__
             source, sym = info.imports[name]
             target = self.find(source)
@@ -456,6 +465,8 @@ class ProjectIndex:
         if owner[0] == "class":
             info, name = owner[1]
             return self.targets((info.name, name), attr)
+        if owner[0] == "instance":
+            return self.targets(owner[1], attr)
         return []
 
     def _walk(self, module: str, parts: list[str]) -> Symbol | None:

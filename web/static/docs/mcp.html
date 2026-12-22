@@ -319,9 +319,9 @@ retry.</p>
 <td data-label="Notes">one finding by id</td>
 </tr>
 <tr>
-<td data-label="Tool"><code>suggest_fix(finding_id, path)</code></td>
+<td data-label="Tool"><code>suggest_fix(finding_id, path, strategy)</code></td>
 <td data-label="Cost">milliseconds</td>
-<td data-label="Notes">unapplied diff plus rationale; never writes</td>
+<td data-label="Notes">unapplied diff plus rationale, and <code>alternatives</code>: every strategy that closes the window, ranked, each with its cost; pass one as <code>strategy</code> to get that rewrite instead; never writes</td>
 </tr>
 <tr>
 <td data-label="Tool"><code>get_run(run_id, path)</code></td>
@@ -338,6 +338,31 @@ retry.</p>
 <td data-label="Cost">about 15 s</td>
 <td data-label="Notes">boots PostgreSQL; budgeted</td>
 </tr>
+<tr>
+<td data-label="Tool"><code>verify_finding(finding_id, path?, target_id?, delay_ms?, runs?, concurrency?)</code></td>
+<td data-label="Cost">seconds per run</td>
+<td data-label="Notes">live: runs the app from a temporary copy against its own database; budgeted</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>verify_patch(target_id?, finding_id?, path?, delay_ms?, runs?, concurrency?)</code></td>
+<td data-label="Cost">about 10 seconds</td>
+<td data-label="Notes">after a code change, three gates: <code>RESOLVED</code>, <code>RESOLVED_WITH_PERF_WARNING</code>, <code>STILL_VULNERABLE</code>, <code>FUNCTIONAL_REGRESSION</code> or <code>INCONCLUSIVE</code>; budgeted</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>upload_workspace(files?, archive_base64?)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">HTTP only: stores a copy of a project, returns <code>workspace_id</code></td>
+</tr>
+<tr>
+<td data-label="Tool"><code>update_workspace_files(workspace_id, files?, deleted?)</code></td>
+<td data-label="Cost">milliseconds</td>
+<td data-label="Notes">HTTP only: changes that copy</td>
+</tr>
+<tr>
+<td data-label="Tool"><code>export_findings(path?, out?, verify?, runs?)</code></td>
+<td data-label="Cost">milliseconds, or live with <code>verify</code></td>
+<td data-label="Notes">writes benchmark predictions to <code>out</code>; the only tool that writes</td>
+</tr>
 </tbody>
 </table></div>
 <p>Every description opens with the cost, because that line is what the model
@@ -346,8 +371,77 @@ in a rolling window (<code>RACEGUARD_MCP_SESSION_CAP</code>, 20, over
 <code>RACEGUARD_MCP_SESSION_WINDOW</code>, one day) and per target per hour
 (<code>RACEGUARD_MCP_TARGET_CAP</code>, 6), and only <code>RACEGUARD_MCP_MAX_VERIFIES</code> (1) run
 at once server-wide. Exceeding any of these returns a structured refusal with
-a retry hint; nothing queues invisibly. Tool annotations mark everything but
-<code>verify_handler</code> read-only so a host can skip its confirmation prompt.</p>
+a retry hint; nothing queues invisibly. The three live tools share that
+budget. Tool annotations mark everything but the verifying, exporting and
+workspace tools read-only so a host can skip its confirmation prompt.</p>
+<p><code>analyze_handler</code> also returns <code>candidates</code>, each finding as a flat record
+(<code>check_line</code>, <code>guard_line</code>, <code>use_line</code>, <code>shared_resource</code>, <code>bug_class</code> one of
+<code>db_toctou</code>, <code>lost_update</code>, <code>async_shared_memory</code>, <code>file_toctou</code>), and
+<code>guarded</code>: the candidates a recognised guard cleared, with <code>guard_found</code>, so a
+false positive avoided is counted rather than silent.</p>
+<h3 id="live-verification">Live verification</h3>
+<p><code>verify_finding</code> runs <code>runs</code> (3) trials. Each one copies the project into its
+own temporary directory, inserts a <code>delay_ms</code> sleep (default 50, 0 turns it
+off) right before the write the scanner located, boots <code>app.module</code> with
+uvicorn on a free port, waits for <code>app.health</code>, calls <code>app.reset</code>, and fires
+<code>concurrency</code> (15) requests at one barrier. The sleep goes in the function that
+does the write, even when the read is in another file. If that function is
+synchronous and the route is async, it goes at the route's call instead, since
+sleeping in the helper would stop every other request too. Your files are never
+written to. One violating run is <code>CONFIRMED</code>, with a proof: the lines, the
+status breakdown, the state seen, and the ranked remediations. On PostgreSQL
+the proof also has <code>state_diff</code>: for each table the burst changed, its row
+count and the rows removed and added. Tables over 200 rows are listed under
+<code>_not_compared</code>. A run with no 2xx or with 422s is
+<code>INCONCLUSIVE</code>. Anything else is <code>FALSE_POSITIVE</code> for that seed and
+concurrency, which is bounded evidence, not proof of correctness.</p>
+<p><code>verify_patch</code> is the loop after you change the code. <code>RESOLVED</code> needs three
+gates, listed in <code>check.gates</code>:</p>
+<ol>
+<li><strong>Static.</strong> A rescan reports nothing on the route and recognises a guard
+there. No report and no guard is <code>INCONCLUSIVE</code>: the scanner may just be
+unable to read the new code.</li>
+<li><strong>Invariant.</strong> The burst holds at delay 0 and again at <code>delay_ms</code>, with the
+sleep in the window that is left or inside the guard that closed it. A
+violation, or a race still reported, is <code>STILL_VULNERABLE</code>.</li>
+<li><strong>Quality.</strong> The target's requests, sent one at a time, still succeed where
+they did before; if not, <code>FUNCTIONAL_REGRESSION</code>. Then five timed bursts
+with no delay give <code>throughput_rps</code>, <code>p50_ms</code> and <code>p95_ms</code>.
+<code>perf_overhead_ratio</code> is the worse of the latency and throughput change
+against the unpatched code.</li>
+</ol>
+<p>A correct fix is <code>RESOLVED_WITH_PERF_WARNING</code> when that ratio reaches 2, or
+when requests for unrelated keys queue behind each other. The second is
+measured with a sleep inside the guard, because a global lock around fast
+queries barely shows in ordinary timings. It needs <code>perf_payload</code> on the
+target, a payload whose requests each touch their own row:</p>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">    payload: {wallet_id: 1, amount: 60}            # all fight over one row
+    perf_payload: {wallet_id: &quot;{i}&quot;, amount: 60}   # one row each; seed them in reset
+</code></pre></div>
+<p>The &quot;before&quot; numbers are taken when <code>verify_finding</code> confirms the race, so run
+it before editing. They last as long as the server process.</p>
+<p>Results carry <code>timings</code> in milliseconds: <code>static_ms</code> for the scan,
+<code>sandbox_boot_ms</code> for copying, widening and starting the app over all trials,
+<code>dynamic_ms</code> for the resets, bursts and checks, and, through a remote server,
+<code>upload_ms</code> for a first sync or <code>delta_sync_ms</code> for a later one.</p>
+<p>Live mode uses the app's own database, so point <code>app.env</code> at a development
+database. It needs, in <code>raceguard.yaml</code>:</p>
+<div class="copy"><pre tabindex="0"><code class="language-yaml">app:
+  module: app.main:app
+  health: /health
+  reset: POST /admin/reset   # or a shell command
+targets:
+  - id: purchase
+    route: POST /v1/inventory/purchase
+    payload: {product_id: 1, qty: 1}
+    invariant: {kind: conservation, table: products, check_sql: &quot;...&quot;}
+  - id: claim
+    route: POST /v1/slots/claim
+    max_successes: 1                     # single winner
+  - id: counter
+    route: POST /v1/cache/counter
+    success_counter: {path: /admin/state, key: counter}  # no lost increments
+</code></pre></div>
 <p>There is no <code>apply_fix</code> tool. A patch is applied by <code>raceguard fix --apply</code>
 from a terminal, which reverifies and runs your tests before keeping it.</p>
 <h2 id="resources-and-prompts">Resources and prompts</h2>
@@ -445,6 +539,36 @@ conditions, never &quot;safe&quot;.</li>
 <td data-label="Env"><code>RACEGUARD_MCP_SHUTDOWN_GRACE</code></td>
 <td data-label="Default">30</td>
 <td data-label="Meaning">drain seconds on SIGTERM</td>
+</tr>
+<tr>
+<td data-label="Env"><code>CLOUD_API_URL</code></td>
+<td data-label="Default">unset</td>
+<td data-label="Meaning">stdio: send code to this server and run the tools there</td>
+</tr>
+<tr>
+<td data-label="Env"><code>CLOUD_API_KEY</code></td>
+<td data-label="Default">unset</td>
+<td data-label="Meaning">the key for it; over HTTP, a token with the <code>verify</code> scope</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_WORKSPACES</code></td>
+<td data-label="Default"><code>true</code></td>
+<td data-label="Meaning">accept uploads over HTTP</td>
+</tr>
+<tr>
+<td data-label="Env"><code>WORKSPACE_STORAGE_DIR</code></td>
+<td data-label="Default"><code>/tmp/workspaces</code></td>
+<td data-label="Meaning">where they are unpacked</td>
+</tr>
+<tr>
+<td data-label="Env"><code>WORKSPACE_TTL_SECONDS</code></td>
+<td data-label="Default">1800</td>
+<td data-label="Meaning">how long an unused one is kept</td>
+</tr>
+<tr>
+<td data-label="Env"><code>MAX_UPLOAD_MB</code>, <code>MAX_FILE_MB</code>, <code>MAX_FILES</code></td>
+<td data-label="Default">25, 2, 2000</td>
+<td data-label="Meaning">limits, applied on both ends</td>
 </tr>
 </tbody>
 </table></div>

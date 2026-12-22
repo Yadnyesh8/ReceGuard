@@ -68,6 +68,18 @@ RULES: dict[str, tuple[str, str]] = {
         "added. No single row can carry the lock, so the remedy is usually an "
         "advisory lock keyed by the group.",
     ),
+    "async_shared_memory": (
+        "Process memory read then written across an await",
+        "A module-level dict or global is read and written back with an await or "
+        "a thread switch in between, so another request can run in the gap and "
+        "one of the two writes is lost. No database guard reaches process memory.",
+    ),
+    "file_toctou": (
+        "File existence checked then the file written",
+        "The handler checks that a path does not exist and then creates it. Two "
+        "requests can both pass the check; an exclusive create (open(path, 'x')) "
+        "lets the file system reject the second one atomically.",
+    ),
 }
 
 HYGIENE_RULES: dict[str, tuple[str, str]] = {

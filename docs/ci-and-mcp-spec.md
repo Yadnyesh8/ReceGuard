@@ -253,7 +253,7 @@ connected. A verify that would block on the semaphore returns a structured
 | check_hygiene(path) | cheap | readOnly, idempotent |
 | list_targets(config_path?) | cheap | readOnly, idempotent |
 | get_finding(finding_id, path) | cheap | readOnly, idempotent |
-| suggest_fix(finding_id, path) | cheap | readOnly (never writes) |
+| suggest_fix(finding_id, path, strategy) | cheap | readOnly (never writes) |
 | verify_handler(target_id, trials?, config_path?) | expensive | not idempotent, not destructive |
 | get_run(run_id, path) | cheap | readOnly |
 | doctor() | cheap | readOnly |

@@ -1,6 +1,6 @@
 """safe / guard: serializable (+ retry_wrapper)
 
-Pairs with vulnerable/lost_update_serializable_no_retry.py: the same
+Pairs with safe/serializable_no_retry.py: the same
 SERIALIZABLE-isolation deposit, but wrapped in a retry decorator that
 catches Postgres's 40001 serialization_failure and re-issues the whole
 transaction. Per the guard table, SERIALIZABLE alone is only a partial

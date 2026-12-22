@@ -1,17 +1,12 @@
-"""lost_update / medium / conservation
+"""SAFE / would-be lost_update / conservation
 
-guard_partial: serializable
+guard: serializable (guard_partial: no retry wrapper)
 
-The engine is opened at SERIALIZABLE isolation, which per the guard table
-is only a PARTIAL guard on its own: under real contention Postgres aborts
-one of the two conflicting transactions with a 40001 serialization
-failure, and this handler does not catch it or retry. The write is still
-a bare read-modify-write with no atomic expression. Without a retry
-wrapper, a concurrent deposit does not silently corrupt the balance, but
-it does surface as an unhandled 5xx to the caller and the deposit is
-simply lost -- which is exactly the "swallowed_serialization_failure /
-unbounded_retry" gap the guard table calls out, so this must not be
-scored as a full guard.
+The engine is opened at SERIALIZABLE isolation. Under real contention
+PostgreSQL aborts one of the two overlapping deposits with a 40001
+serialization failure, so no update is ever lost and there is no race to
+report. Nothing here catches the 40001 or retries, so the loser sees a 5xx;
+the suppressed record carries that as a note.
 """
 
 import sys

@@ -1,0 +1,9 @@
+version: 1
+app:
+  module: main:app
+  reset: POST /admin/reset
+targets:
+  - id: book
+    route: POST /seats/book
+    payload: {seat_id: 1, user_id: "{i}"}
+    max_successes: 1

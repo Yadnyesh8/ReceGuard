@@ -13,6 +13,8 @@ a human reads in the diff, and it has no ability to alter the code emitted.
 | invariant spans rows or tables, no row can carry the lock     | advisory_lock       |
 | read handed to a client that later writes back                | optimistic_version  |
 | SERIALIZABLE already set but no retry wrapper                 | serializable_retry  |
+| process memory read then written across an await              | asyncio_lock        |
+| file existence checked then the file written                  | exclusive_create    |
 
 ``atomic_update`` is preferred whenever it fits. It adds no lock, no round
 trip, and nothing for a reviewer to object to.
@@ -22,7 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..contracts import Finding, Invariant, Strategy
+from ..contracts import Finding, Invariant, Strategy, StrategyOption
 
 
 @dataclass
@@ -31,6 +33,218 @@ class Decision:
     reason: str
     needs_migration: bool = False
     confidence: str = "high"
+
+
+# What each strategy costs, and when it is the better pick. Fixed text, like
+# the table above: the ranking is reviewable and never a model's opinion.
+COSTS: dict[Strategy, tuple[str, str, bool]] = {
+    "atomic_update": (
+        "no lock beyond the one statement and no extra round trip",
+        "the decision is a comparison the database can evaluate in a WHERE clause",
+        False,
+    ),
+    "select_for_update": (
+        "holds a row lock until commit, so requests for the same row queue; "
+        "locking rows in inconsistent order across handlers can deadlock",
+        "the decision needs application logic between the read and the write",
+        False,
+    ),
+    "insert_on_conflict": (
+        "needs a unique index, which is a migration, and existing duplicates "
+        "must be cleaned before the index can be built",
+        "the rule is 'at most one row per key'",
+        True,
+    ),
+    "advisory_lock": (
+        "serialises every request for the same key, including ones that would "
+        "not have conflicted, and every handler must agree on the key",
+        "the rule spans several rows and no single row can carry the lock",
+        False,
+    ),
+    "optimistic_version": (
+        "takes no lock, but the loser gets a 409 and must retry, and it needs a "
+        "version column, which is a migration",
+        "conflicts are rare, or the read goes to a client that writes back later",
+        True,
+    ),
+    "serializable_retry": (
+        "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction "
+        "needs a retry loop and throughput drops as contention rises",
+        "the invariant is too complex to express as a lock or a predicate",
+        False,
+    ),
+    "asyncio_lock": (
+        "serialises the section inside one process only; a second worker or "
+        "replica has its own memory, so state shared across processes needs the "
+        "database or Redis instead",
+        "the state lives in process memory and the app runs one worker",
+        False,
+    ),
+    "exclusive_create": (
+        "open(path, 'x') or os.O_CREAT|O_EXCL makes the file system reject the "
+        "second creator atomically; it does not cover network file systems that "
+        "ignore O_EXCL",
+        "the rule is 'only the first request creates this file'",
+        False,
+    ),
+}
+
+# The technique's usual name, what one request pays, and the idiom. Names in
+# braces come from the finding, so the example reads like the code it fixes.
+GUIDANCE: dict[Strategy, tuple[str, str, str]] = {
+    "atomic_update": (
+        "atomic_conditional_update",
+        "one statement; requests for the same row wait only while it runs",
+        """result = {aw}{session}.execute(
+    update({model})
+    .where({model}.id == {key}, {condition})
+    .values({column}={value})
+)
+if result.rowcount == 0:
+    raise HTTPException(409)""",
+    ),
+    "select_for_update": (
+        "pessimistic_row_lock",
+        "same-row requests wait for the whole transaction, so p95 grows with "
+        "contention; other rows are unaffected",
+        """row = {aw}{session}.scalar(
+    select({model}).where({model}.id == {key}).with_for_update()
+)
+# check and write `row` here, before the commit that releases it""",
+    ),
+    "optimistic_version": (
+        "optimistic_versioning",
+        "no waiting; a request that loses pays for its retry",
+        """result = {aw}{session}.execute(
+    update({model})
+    .where({model}.id == {key}, {model}.version == row.version)
+    .values({column}=new_value, version={model}.version + 1)
+)
+if result.rowcount == 0:
+    raise HTTPException(409, "changed by another request, retry")""",
+    ),
+    "insert_on_conflict": (
+        "db_unique_constraint",
+        "one index lookup per insert; only inserts of the same key wait",
+        """# with UniqueConstraint(...) on the table
+try:
+    {session}.add(row)
+    {aw}{session}.commit()
+except IntegrityError:
+    {aw}{session}.rollback()
+    raise HTTPException(409) from None""",
+    ),
+    "advisory_lock": (
+        "advisory_lock",
+        "one extra round trip, and same-key requests wait for the whole transaction",
+        """{aw}{session}.execute(
+    select(func.pg_advisory_xact_lock(func.hashtext({lock_key})))
+)
+# read, check and write here""",
+    ),
+    "serializable_retry": (
+        "serializable_retry",
+        "nothing until two requests conflict, then a full transaction is redone",
+        """for attempt in range(5):
+    try:
+        ...  # the whole transaction, including the read
+        break
+    except DBAPIError as exc:
+        if attempt == 4 or getattr(exc.orig, "sqlstate", None) != "40001":
+            raise""",
+    ),
+    "asyncio_lock": (
+        "asyncio_lock",
+        "requests for the same key wait; one lock for every key would make all of them wait",
+        """LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+async with LOCKS[key]:
+    ...  # read, await and write here""",
+    ),
+    "exclusive_create": (
+        "atomic_file_exclusive_create",
+        "no waiting; every creator but the first fails at once",
+        """try:
+    with open(path, "x") as handle:
+        handle.write(content)
+except FileExistsError:
+    raise HTTPException(409) from None""",
+    ),
+}
+
+# Every strategy that closes each window shape, best first. The decision table
+# in choose() picks rank 1; this lists the rest in the order to consider them.
+CANDIDATES: dict[str, tuple[Strategy, ...]] = {
+    "oversell": (
+        "atomic_update",
+        "select_for_update",
+        "optimistic_version",
+        "serializable_retry",
+    ),
+    "single_use": (
+        "atomic_update",
+        "insert_on_conflict",
+        "select_for_update",
+        "serializable_retry",
+    ),
+    "duplicate_insert": ("insert_on_conflict", "advisory_lock", "serializable_retry"),
+    "aggregate_limit": ("advisory_lock", "select_for_update", "serializable_retry"),
+    "conservation": ("select_for_update", "atomic_update", "serializable_retry"),
+    "lost_update": (
+        "optimistic_version",
+        "atomic_update",
+        "select_for_update",
+        "serializable_retry",
+    ),
+    "async_shared_memory": ("asyncio_lock", "atomic_update", "select_for_update"),
+    "file_toctou": ("exclusive_create", "asyncio_lock", "advisory_lock"),
+}
+
+
+_PLACEHOLDERS = {
+    "model": "Model",
+    "column": "column",
+    "key": "row_id",
+    "amount": "amount",
+    "session": "session",
+    "lock_key": '"resource:" + str(row_id)',
+}
+
+
+def ranked(
+    finding: Finding,
+    invariant: Invariant | None,
+    chosen: Strategy,
+    names: dict[str, str] | None = None,
+) -> list[StrategyOption]:
+    """The chosen strategy first, then every other one that fits this shape."""
+    names = {**_PLACEHOLDERS, "aw": "await " if finding.is_async else "", **(names or {})}
+    column = f"{names['model']}.{names['column']}"
+    if finding.pattern == "oversell":
+        amount = names["amount"]
+        names |= {"condition": f"{column} >= {amount}", "value": f"{column} - {amount}"}
+    else:  # compare and swap: right for a flag, a counter or a bid alike
+        names |= {"condition": f"{column} == value_read", "value": "new_value"}
+    kind = invariant.kind if invariant else None
+    shape = "conservation" if kind == "conservation" else finding.pattern
+    order = [chosen, *(s for s in CANDIDATES.get(shape, ()) if s != chosen)]
+    options = []
+    for rank, strategy in enumerate(order, start=1):
+        cost, prefer_when, migration = COSTS[strategy]
+        remediation, latency, example = GUIDANCE[strategy]
+        options.append(
+            StrategyOption(
+                rank=rank,
+                strategy=strategy,
+                cost=cost,
+                prefer_when=prefer_when,
+                needs_migration=migration,
+                remediation=remediation,
+                latency=latency,
+                example=example.format_map(names),
+            )
+        )
+    return options
 
 
 def choose(finding: Finding, invariant: Invariant | None = None) -> Decision:
@@ -49,6 +263,27 @@ def choose(finding: Finding, invariant: Invariant | None = None) -> Decision:
                 "no automatic retry because it cannot know what logic produced the "
                 "statements, so the application must re-issue the whole transaction "
                 "including the decision."
+            ),
+        )
+
+    if finding.pattern == "async_shared_memory":
+        return Decision(
+            strategy="asyncio_lock",
+            reason=(
+                "the value lives in process memory, where no database guard reaches. "
+                "An asyncio.Lock held from the read to the write stops another "
+                "coroutine running in between; with several workers the state has "
+                "to move to the database, where atomic_update applies."
+            ),
+        )
+
+    if finding.pattern == "file_toctou":
+        return Decision(
+            strategy="exclusive_create",
+            reason=(
+                "an exists() check followed by a write leaves a gap the file system "
+                "can close itself: open(path, 'x') fails with FileExistsError for "
+                "every creator but the first, so the check becomes the write."
             ),
         )
 

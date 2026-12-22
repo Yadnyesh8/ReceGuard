@@ -116,11 +116,50 @@ fix.</p>
 <td data-label="Strategy"><code>optimistic_version</code></td>
 </tr>
 <tr>
-<td data-label="Condition">SERIALIZABLE already set but no retry wrapper</td>
+<td data-label="Condition">Rule too broad for one row or key, and the caller can safely be re-run</td>
 <td data-label="Strategy"><code>serializable_retry</code></td>
 </tr>
 </tbody>
 </table></div>
+<p>Each ranked option also has its usual name (<code>remediation</code>), what a request
+pays for it (<code>latency</code>), and an <code>example</code> written with the finding's own names:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th><code>remediation</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Strategy"><code>atomic_update</code></td>
+<td data-label="remediation"><code>atomic_conditional_update</code></td>
+</tr>
+<tr>
+<td data-label="Strategy"><code>select_for_update</code></td>
+<td data-label="remediation"><code>pessimistic_row_lock</code></td>
+</tr>
+<tr>
+<td data-label="Strategy"><code>optimistic_version</code></td>
+<td data-label="remediation"><code>optimistic_versioning</code></td>
+</tr>
+<tr>
+<td data-label="Strategy"><code>insert_on_conflict</code></td>
+<td data-label="remediation"><code>db_unique_constraint</code></td>
+</tr>
+<tr>
+<td data-label="Strategy"><code>asyncio_lock</code></td>
+<td data-label="remediation"><code>asyncio_lock</code></td>
+</tr>
+<tr>
+<td data-label="Strategy"><code>exclusive_create</code></td>
+<td data-label="remediation"><code>atomic_file_exclusive_create</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>advisory_lock</code> and <code>serializable_retry</code> keep their names. Lock per key, not
+once for everything: <code>verify_patch</code> warns about a lock that makes unrelated
+requests queue.</p>
 <h2 id="atomic_update-preferred-whenever-it-fits">atomic_update, preferred whenever it fits</h2>
 <div class="copy"><pre tabindex="0"><code class="language-python">result = await session.execute(
     update(Item)
@@ -174,6 +213,9 @@ retries or gets a 409. This is the same mechanism the web exposes as ETag plus
 <code>If-Match</code>, where a stale validator yields 412 and the client must re-fetch.
 Ships with a migration.</p>
 <h2 id="serializable_retry">serializable_retry</h2>
+<p>SERIALIZABLE without a retry keeps the data correct, so the scanner suppresses
+it and notes the missing retry instead of reporting a race. This strategy is
+offered as an alternative for windows that are still open.</p>
 <p>PostgreSQL provides no automatic retry for SQLSTATE 40001, because it cannot
 know what logic produced the statements. The application must re-issue the
 <strong>whole transaction including the decision</strong>; retrying only the write would

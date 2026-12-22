@@ -15,7 +15,23 @@ fix.
 | Create-if-absent, natural key identifiable | `insert_on_conflict` |
 | Invariant spans rows or tables, no single row can carry the lock | `advisory_lock` |
 | Read handed to a client that later writes back | `optimistic_version` |
-| SERIALIZABLE already set but no retry wrapper | `serializable_retry` |
+| Rule too broad for one row or key, and the caller can safely be re-run | `serializable_retry` |
+
+Each ranked option also has its usual name (`remediation`), what a request
+pays for it (`latency`), and an `example` written with the finding's own names:
+
+| Strategy | `remediation` |
+|---|---|
+| `atomic_update` | `atomic_conditional_update` |
+| `select_for_update` | `pessimistic_row_lock` |
+| `optimistic_version` | `optimistic_versioning` |
+| `insert_on_conflict` | `db_unique_constraint` |
+| `asyncio_lock` | `asyncio_lock` |
+| `exclusive_create` | `atomic_file_exclusive_create` |
+
+`advisory_lock` and `serializable_retry` keep their names. Lock per key, not
+once for everything: `verify_patch` warns about a lock that makes unrelated
+requests queue.
 
 ## atomic_update, preferred whenever it fits
 
@@ -89,6 +105,10 @@ retries or gets a 409. This is the same mechanism the web exposes as ETag plus
 Ships with a migration.
 
 ## serializable_retry
+
+SERIALIZABLE without a retry keeps the data correct, so the scanner suppresses
+it and notes the missing retry instead of reporting a race. This strategy is
+offered as an alternative for windows that are still open.
 
 PostgreSQL provides no automatic retry for SQLSTATE 40001, because it cannot
 know what logic produced the statements. The application must re-issue the

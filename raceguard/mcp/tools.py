@@ -3,7 +3,14 @@ that description is what a model reads when deciding whether to call it.
 
 Every tool returns a Pydantic model or a ``ToolError``; nothing raises across
 the protocol boundary, so a host never sees a stack trace and an agent always
-gets a hint it can act on. Nothing here writes to the project tree.
+gets a hint it can act on. Nothing here writes to the project tree, except
+export_findings, which writes only the predictions file it is given (by
+default under .raceguard/).
+
+``@tool`` tools also run against uploaded code: see workspaces.py. The two on
+plain ``@mcp.tool`` do not. get_run reads artifacts that are never uploaded, and
+verify_handler imports the app into this process, next to the server's tokens and
+everyone else's workspaces; verify_finding runs it in a process of its own.
 """
 
 from __future__ import annotations
@@ -21,12 +28,22 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field
 
 from ..config import load_config
-from ..contracts import Confidence, Patch, ScanResult, Verdict
+from ..contracts import (
+    CandidateFinding,
+    Confidence,
+    Finding,
+    Patch,
+    PerfSample,
+    Proof,
+    ScanResult,
+    Timings,
+    Verdict,
+)
 from ..errors import RaceGuardError
 from .budget import VERIFY_SCOPE, current_client, current_scopes
 from .runtime import Runtime
 from .sandbox import SandboxViolation
-from .workspaces import ToolError, cloud_tools
+from .workspaces import ToolError, cloud_tools, write_predictions
 
 log = logging.getLogger("raceguard.mcp.tools")
 
@@ -45,8 +62,13 @@ VERIFY = ToolAnnotations(
 
 class AnalyzeResult(BaseModel):
     findings: list[dict] = Field(default_factory=list)
+    # The same findings as flat check / guard / use records, and the candidates
+    # a recognised guard cleared (counted, so a false positive avoided is visible).
+    candidates: list[CandidateFinding] = Field(default_factory=list)
+    guarded: list[CandidateFinding] = Field(default_factory=list)
     files_scanned: int = 0
     duration_s: float = 0.0
+    timings: Timings = Field(default_factory=Timings)
     summary: str = ""
     root: str = ""
     note: str = (
@@ -69,6 +91,43 @@ class VerifyResult(BaseModel):
         "evidence bounded by the trial count, seed, concurrency, mode and "
         "amplification setting; it is not a proof of correctness."
     )
+
+
+class LiveResult(BaseModel):
+    classification: str | None = None  # CONFIRMED | FALSE_POSITIVE | INCONCLUSIVE
+    summary: str = ""
+    proof: Proof | None = None
+    perf: PerfSample | None = None  # what verify_patch compares the fix against
+    verdict: dict | None = None
+    timings: Timings | None = None
+    error: str | None = None
+    code: str | None = None
+    retry_after_s: int | None = None
+    note: str = (
+        "FALSE_POSITIVE means the invariant held in every trial with the window "
+        "widened, for this seed and concurrency; it is not a proof of correctness."
+    )
+
+
+class PatchResult(BaseModel):
+    # RESOLVED | RESOLVED_WITH_PERF_WARNING | STILL_VULNERABLE |
+    # FUNCTIONAL_REGRESSION | INCONCLUSIVE
+    status: str | None = None
+    detail: str = ""
+    check: dict | None = None
+    timings: Timings | None = None
+    error: str | None = None
+    code: str | None = None
+    retry_after_s: int | None = None
+
+
+class ExportResult(BaseModel):
+    path: str = ""
+    count: int = 0
+    confirmed: int = 0
+    predictions: dict = Field(default_factory=dict)
+    error: str | None = None
+    code: str | None = None
 
 
 class HygieneResult(BaseModel):
@@ -99,9 +158,10 @@ class DoctorResult(BaseModel):
 
 def register(mcp, runtime: Runtime) -> None:
     settings = runtime.settings
-    tool = cloud_tools(mcp, runtime)
     budget = runtime.budget
     metrics = runtime.metrics
+
+    tool = cloud_tools(mcp, runtime)
 
     def _sandboxed(path: str | None) -> Path | ToolError:
         try:
@@ -141,6 +201,68 @@ def register(mcp, runtime: Runtime) -> None:
             ),
         )
 
+    def _admit(tool: str, key: str) -> tuple[str, str, int | None] | None:
+        """(error, summary, retry_after_s) when an expensive tool must not run."""
+        if not settings.verify_enabled:
+            metrics.observe_call(tool, "disabled")
+            return f"{tool} is disabled on this server", "refused: disabled", None
+        # Only bearer tokens carry scopes. stdio is the user's own process, and
+        # anonymous HTTP has its auth at the proxy in front of it.
+        if settings.transport == "http" and settings.tokens:
+            if VERIFY_SCOPE not in current_scopes.get():
+                metrics.observe_call(tool, "forbidden")
+                return (
+                    f"this token lacks the {VERIFY_SCOPE!r} scope. {tool} runs the "
+                    f"project's code; add :{VERIFY_SCOPE} to the token's entry in "
+                    f"RACEGUARD_MCP_TOKENS, or run `raceguard verify` from a terminal.",
+                    "refused: scope",
+                    None,
+                )
+        refusal = budget.check(current_client.get(), key)
+        if refusal:
+            metrics.observe_call(tool, "refused")
+            return refusal.reason, "refused: budget", refusal.retry_after_s
+        return None
+
+    def _live_inputs(path: str, finding_id: str | None, target_id: str | None):
+        """(config, target, finding or None, sql invariant, fresh scan) or a ToolError."""
+        from ..synth import from_config
+
+        resolved = _sandboxed(path)
+        if isinstance(resolved, ToolError):
+            return resolved
+        root = runtime.sandbox.anchor(resolved)
+        config_path = runtime.sandbox.find_config(root)
+        if config_path is None:
+            return ToolError(
+                error=f"no raceguard.yaml under {root}",
+                hint="live verification needs app.module, app.reset and a target per route",
+            )
+        try:
+            config = load_config(str(config_path))
+        except RaceGuardError as exc:
+            return ToolError(error=exc.message, hint=exc.hint)
+        if runtime.sandbox.uploaded:
+            config.app.python = None  # names an interpreter on the sender's machine
+        result = _scan(root)
+        finding = next((f for f in result.findings if f.id == finding_id), None)
+        target = None
+        try:
+            if target_id:
+                target = config.target(target_id)
+            elif finding_id:
+                target = next((t for t in config.targets if t.finding_id == finding_id), None)
+                if target is None and finding is not None:
+                    target = next((t for t in config.targets if t.serves(finding.route)), None)
+        except RaceGuardError as exc:
+            return ToolError(error=exc.message, hint=exc.hint)
+        if target is None or not target.route:
+            return ToolError(
+                error=f"no single-route target in {config_path} for {finding_id or target_id!r}",
+                hint="add a target whose route is the finding's route, or pass target_id",
+            )
+        return config, target, finding, from_config(target), result
+
     # -- cheap ---------------------------------------------------------
 
     @tool(READ_ONLY)
@@ -171,8 +293,11 @@ def register(mcp, runtime: Runtime) -> None:
         )
         return AnalyzeResult(
             findings=[f.model_dump(mode="json") for f in result.findings],
+            candidates=[CandidateFinding.of(f) for f in result.findings],
+            guarded=[CandidateFinding.of(f) for f in result.guarded],
             files_scanned=result.files_scanned,
             duration_s=result.duration_s,
+            timings=Timings(static_ms=result.duration_s * 1000),
             summary=summary,
             root=str(runtime.sandbox.anchor(resolved)),
         )
@@ -242,8 +367,14 @@ def register(mcp, runtime: Runtime) -> None:
         return TargetsResult(config_path=str(found), targets=list(redacted.get("targets", [])))
 
     @tool(READ_ONLY)
-    def suggest_fix(finding_id: str, path: str = ".") -> dict | ToolError:
+    def suggest_fix(
+        finding_id: str, path: str = ".", strategy: str | None = None
+    ) -> dict | ToolError:
         """CHEAP (milliseconds): returns an unapplied unified diff plus a rationale.
+
+        `alternatives` ranks every strategy that closes the window, each with
+        its cost and when to prefer it. Pass one as `strategy` to get that
+        rewrite instead of the decision table's pick.
 
         Never writes to disk. The strategy is chosen by a decision table and the
         transformation is done by libcst, so the emitted code is mechanical and
@@ -280,7 +411,7 @@ def register(mcp, runtime: Runtime) -> None:
             except RaceGuardError:
                 invariant = None
         try:
-            patch: Patch = propose(finding, invariant, root=root)
+            patch: Patch = propose(finding, invariant, root=root, strategy=strategy)  # type: ignore[arg-type]
         except RaceGuardError as exc:
             metrics.observe_call("suggest_fix", "error")
             return ToolError(error=exc.message, hint=exc.hint)
@@ -386,33 +517,10 @@ def register(mcp, runtime: Runtime) -> None:
         inprocess mode so the loop stays responsive; inprocess cannot reproduce
         races that need more than one process, and the verdict says so.
         """
-        if not settings.verify_enabled:
-            metrics.observe_call("verify_handler", "disabled")
-            return VerifyResult(
-                error="verify_handler is disabled on this server", summary="refused: disabled"
-            )
-
-        # Only bearer tokens carry scopes. stdio is the user's own process, and
-        # anonymous HTTP has its auth at the proxy in front of it.
-        if settings.transport == "http" and settings.tokens:
-            if VERIFY_SCOPE not in current_scopes.get():
-                metrics.observe_call("verify_handler", "forbidden")
-                return VerifyResult(
-                    error=(
-                        f"this token lacks the {VERIFY_SCOPE!r} scope. verify_handler runs the "
-                        f"project's code; add :{VERIFY_SCOPE} to the token's entry in "
-                        f"RACEGUARD_MCP_TOKENS, or run `raceguard verify` from a terminal."
-                    ),
-                    summary="refused: scope",
-                )
-
+        refused = _admit("verify_handler", target_id)
+        if refused:
+            return VerifyResult(error=refused[0], summary=refused[1], retry_after_s=refused[2])
         client = current_client.get()
-        refusal = budget.check(client, target_id)
-        if refusal:
-            metrics.observe_call("verify_handler", "refused")
-            return VerifyResult(
-                error=refusal.reason, summary="refused: budget", retry_after_s=refusal.retry_after_s
-            )
 
         resolved = _sandboxed(config_path) if config_path else None
         if isinstance(resolved, ToolError):
@@ -495,6 +603,227 @@ def register(mcp, runtime: Runtime) -> None:
             summary=summary,
             warnings=warnings,
         )
+
+    @tool(VERIFY)
+    def verify_finding(
+        finding_id: str,
+        path: str = ".",
+        target_id: str | None = None,
+        delay_ms: int = 50,
+        runs: int = 3,
+        concurrency: int = 15,
+    ) -> LiveResult:
+        """EXPENSIVE (seconds per run; runs the app): confirms one finding live.
+
+        Copies the project into a temporary sandbox, inserts a `delay_ms` sleep
+        right before the write the scanner located (0 turns widening off),
+        boots app.module with uvicorn on a free port against the app's own
+        database, then `runs` times: app.reset, `concurrency` simultaneous
+        requests, invariant check. Returns CONFIRMED, FALSE_POSITIVE or
+        INCONCLUSIVE, and for CONFIRMED the proof: lines, snippets, HTTP status
+        breakdown, expected against actual state, and ranked remediations.
+        A CONFIRMED run also times the unpatched code for verify_patch to
+        compare with, so call this before editing. The project tree is never
+        written to.
+        """
+        from ..harness.gates import measure
+        from ..harness.sandbox import proof, verify_live
+        from ..patch import advise
+
+        refused = _admit("verify_finding", finding_id)
+        if refused:
+            return LiveResult(error=refused[0], summary=refused[1], retry_after_s=refused[2])
+        inputs = _live_inputs(path, finding_id, target_id)
+        if isinstance(inputs, ToolError):
+            metrics.observe_call("verify_finding", "error")
+            return LiveResult(error=inputs.error + (f" ({inputs.hint})" if inputs.hint else ""))
+        config, target, finding, sql, scanned = inputs
+        if finding is None:
+            return LiveResult(
+                error=f"no finding {finding_id!r} in a fresh scan; run analyze_handler"
+            )
+        if not budget.acquire():
+            return LiveResult(error="another verification is running", retry_after_s=20)
+        budget.record(current_client.get(), finding_id)
+        evidence = sample = None
+        concurrency = max(2, min(concurrency, 64))
+        try:
+            verdict = verify_live(
+                config,
+                target,
+                finding,
+                sql,
+                delay_ms=max(0, delay_ms),
+                runs=max(1, min(runs, 20)),
+                concurrency=concurrency,
+            )
+            if verdict.classification == "CONFIRMED":
+                evidence = proof(finding, verdict, advise(finding, sql))
+                try:
+                    sample = measure(config, target, concurrency=concurrency)
+                    runtime.remember(str(config.root), target.id, sample)
+                except RaceGuardError as exc:
+                    verdict.notes.append(f"could not time the unpatched code: {exc.message}")
+        finally:
+            budget.release()
+        metrics.observe_call("verify_finding", verdict.classification or "error")
+        return LiveResult(
+            classification=verdict.classification,
+            summary=f"{verdict.classification}: {verdict.notes[0]}",
+            proof=evidence,
+            perf=sample,
+            verdict=verdict.model_dump(mode="json"),
+            timings=_timings(scanned, [verdict]),
+        )
+
+    @tool(VERIFY)
+    def verify_patch(
+        target_id: str | None = None,
+        finding_id: str | None = None,
+        path: str = ".",
+        delay_ms: int = 50,
+        runs: int = 3,
+        concurrency: int = 15,
+    ) -> PatchResult:
+        """EXPENSIVE (about 10 seconds): the closed loop after a code change.
+
+        RESOLVED needs three gates, each reported in `check.gates`:
+        1. static: a rescan finds no race and recognises a guard on the route;
+        2. invariant: `runs` bursts hold at delay 0 and again at `delay_ms`,
+           placed in the window that is left or inside the new guard;
+        3. quality: valid requests still succeed, and unrelated requests do not
+           queue. `check.perf` has req/s, p50 and p95 before and after.
+        Otherwise STILL_VULNERABLE, FUNCTIONAL_REGRESSION (valid requests are
+        rejected), RESOLVED_WITH_PERF_WARNING (correct, but too coarse a lock)
+        or INCONCLUSIVE. Pass the target id, or the finding id from before the
+        change; run verify_finding before editing so there is a "before".
+        """
+        from ..harness.gates import verify_patch as check_patch
+
+        key = target_id or finding_id or ""
+        refused = _admit("verify_patch", key)
+        if refused:
+            return PatchResult(error=refused[0], detail=refused[1], retry_after_s=refused[2])
+        inputs = _live_inputs(path, finding_id, target_id)
+        if isinstance(inputs, ToolError):
+            metrics.observe_call("verify_patch", "error")
+            return PatchResult(error=inputs.error + (f" ({inputs.hint})" if inputs.hint else ""))
+        config, target, _, sql, result = inputs
+        if not budget.acquire():
+            return PatchResult(error="another verification is running", retry_after_s=20)
+        budget.record(current_client.get(), key)
+        try:
+            check = check_patch(
+                config,
+                target,
+                [f for f in result.findings if target.serves(f.route)],
+                [f for f in result.guarded if target.serves(f.route)],
+                sql,
+                before=runtime.baselines.get((str(config.root), target.id)),
+                delay_ms=max(0, delay_ms),
+                runs=max(1, min(runs, 20)),
+                concurrency=max(2, min(concurrency, 64)),
+            )
+        finally:
+            budget.release()
+        metrics.observe_call("verify_patch", check.status)
+        return PatchResult(
+            status=check.status,
+            detail=check.detail,
+            check=check.model_dump(mode="json"),
+            timings=_timings(result, check.verdicts),
+        )
+
+    @tool(VERIFY)
+    def export_findings(
+        path: str = ".",
+        out: str = ".raceguard/mcp_findings.json",
+        verify: bool = False,
+        runs: int = 3,
+    ) -> ExportResult:
+        """CHEAP without verify, EXPENSIVE with it: writes every finding as
+        benchmark predictions ({"tool", "findings": [{file_path, function_name,
+        line_start, line_end, bug_class, confidence, confirmed}]}), the format a
+        precision / recall / F1 evaluator scores against a ground_truth.json.
+        With verify=True each finding that has a target is run live and
+        `confirmed` is true only when it came back CONFIRMED. Writes only `out`.
+        """
+        from ..harness.sandbox import verify_live
+        from ..synth import from_config
+
+        resolved = _sandboxed(path)
+        if isinstance(resolved, ToolError):
+            return ExportResult(error=resolved.error)
+        root = runtime.sandbox.anchor(resolved)
+        destination = _sandboxed(str(root / out))
+        if isinstance(destination, ToolError):
+            return ExportResult(error=destination.error)
+        result = _scan(root)
+        confirmed: dict[str, bool] = {}
+        if verify:
+            refused = _admit("export_findings", "export")
+            if refused:
+                return ExportResult(error=refused[0])
+            config_path = runtime.sandbox.find_config(root)
+            if config_path is None:
+                return ExportResult(error=f"verify=True needs a raceguard.yaml under {root}")
+            try:
+                config = load_config(str(config_path))
+            except RaceGuardError as exc:
+                return ExportResult(error=exc.render())
+            if runtime.sandbox.uploaded:
+                config.app.python = None
+            if not budget.acquire():
+                return ExportResult(error="another verification is running")
+            budget.record(current_client.get(), "export")
+            try:
+                for finding in result.findings:
+                    target = next(
+                        (t for t in config.targets if t.finding_id == finding.id), None
+                    ) or next(
+                        (t for t in config.targets if t.route and t.serves(finding.route)), None
+                    )
+                    if target is None:
+                        continue
+                    verdict = verify_live(
+                        config, target, finding, from_config(target), runs=max(1, min(runs, 20))
+                    )
+                    confirmed[finding.id] = verdict.classification == "CONFIRMED"
+            finally:
+                budget.release()
+        predictions = {
+            "tool": "raceguard-mcp",
+            "findings": [_prediction(f, confirmed.get(f.id, False)) for f in result.findings],
+            "guarded": [_prediction(f, False) for f in result.guarded],
+        }
+        if not runtime.sandbox.uploaded:
+            write_predictions(destination, predictions)
+        metrics.observe_call("export_findings", "ok")
+        return ExportResult(
+            path="" if runtime.sandbox.uploaded else str(destination),
+            count=len(result.findings),
+            confirmed=sum(confirmed.values()),
+            predictions=predictions,
+        )
+
+
+def _timings(scanned: ScanResult, verdicts: list[Verdict]) -> Timings:
+    return Timings(
+        static_ms=round(scanned.duration_s * 1000, 1),
+        sandbox_boot_ms=sum(v.timings.sandbox_boot_ms or 0 for v in verdicts),
+        dynamic_ms=sum(v.timings.dynamic_ms or 0 for v in verdicts),
+    )
+
+
+def _prediction(finding: Finding, confirmed: bool) -> dict:
+    sites = [s for s in (finding.read_site, finding.decision_site, finding.write_site) if s]
+    view = CandidateFinding.of(finding)
+    return {
+        **view.model_dump(mode="json"),
+        "line_start": min(s.start_line for s in sites),
+        "line_end": max(s.end_line for s in sites),
+        "confirmed": confirmed,
+    }
 
 
 def docker_needed() -> bool:
