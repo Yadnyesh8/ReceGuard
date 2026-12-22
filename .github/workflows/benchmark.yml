@@ -1,0 +1,46 @@
+# Optional: started by hand from the Actions tab. It runs racebench on a real
+# PostgreSQL, with no coding agent, so it needs no key and costs nothing.
+name: Benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  racebench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: racebench
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: uv pip install --system -e "..[dev,harness,mcp]"
+      - run: docker compose up -d --wait
+      - name: every race breaks and every control holds
+        run: |
+          uvicorn app.main:app --port 8000 > app.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8000/health
+          pytest tests/test_functional.py -q
+          python -m benchmark.runner --runs 3
+      - name: the ablation and study runners, with a scripted agent
+        run: pytest tests/test_ablation.py tests/test_study.py -q
+      - name: detection scores, standard suite
+        run: python -m benchmark.ablation_runner --no-agent --out results/core
+      - name: detection scores, hard suite
+        run: python -m benchmark.ablation_runner --no-agent --suite hard --out results/hard
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: racebench-${{ github.run_number }}
+          path: |
+            racebench/results/
+            !racebench/results/snapshots/
+            racebench/app.log
+          retention-days: 90

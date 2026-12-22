@@ -20,7 +20,11 @@ jobs:
           python-version: "3.12"
       - run: uv pip install --system -e ".[dev,harness,mcp]"
       - name: ruff
-        run: ruff check raceguard tests
+        run: ruff check raceguard tests web demo bench
+      - name: ruff, racebench
+        # Run from inside: it is a project of its own, with its own imports.
+        working-directory: racebench
+        run: ruff check .
       - name: ruff format
         run: ruff format --check raceguard
       - name: mypy
@@ -55,6 +59,9 @@ jobs:
           print(f"line coverage {rate:.1f}% (floor {floor:.0f}%)")
           sys.exit(0 if rate >= floor else 1)
           PY
+      - name: benchmark manifests, prompts and scoring (no Docker)
+        working-directory: racebench
+        run: pytest tests -q -m "not database"
       - name: corpus evaluation gates
         run: python tests/eval_corpus.py
 

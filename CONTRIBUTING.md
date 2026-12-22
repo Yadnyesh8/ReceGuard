@@ -13,7 +13,7 @@ Docker is needed for the integration tests. Everything else runs without it.
 ## Running the checks
 
 ```bash
-ruff check raceguard tests          # lint
+ruff check raceguard tests web demo bench   # lint
 ruff format --check raceguard       # formatting
 mypy raceguard                      # types
 pytest tests -q -m "not docker"     # fast suite

@@ -88,7 +88,7 @@ pre-commit install
 </code></pre></div>
 <p>Docker is needed for the integration tests. Everything else runs without it.</p>
 <h2 id="running-the-checks">Running the checks</h2>
-<div class="copy"><pre tabindex="0"><code class="language-bash">ruff check raceguard tests          # lint
+<div class="copy"><pre tabindex="0"><code class="language-bash">ruff check raceguard tests web demo bench   # lint
 ruff format --check raceguard       # formatting
 mypy raceguard                      # types
 pytest tests -q -m &quot;not docker&quot;     # fast suite

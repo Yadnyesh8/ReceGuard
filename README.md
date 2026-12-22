@@ -311,3 +311,7 @@ pages from this README and `docs/`.
 * [Security and the sandbox](docs/security.md)
 * [Security policy and threat model](SECURITY.md)
 * [Changelog](CHANGELOG.md)
+
+## Licence
+
+[MIT](LICENSE). The website's heading font keeps [its own licence](web/static/Lineal-LICENSE.txt).

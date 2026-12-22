@@ -24,7 +24,7 @@ jobs:
       - run: uv pip install --system -e ".[dev,harness,mcp]"
       # The same gates ci.yml enforces. A release must not be the one path
       # that skips the type check.
-      - run: ruff check raceguard tests
+      - run: ruff check raceguard tests web demo bench
       - run: ruff format --check raceguard
       - run: mypy raceguard
       - run: pytest tests -q

@@ -20,7 +20,8 @@ demo: ## Run the live demo, pausing at each step
 	$(PY) demo/demo.py
 
 lint: ## Lint
-	$(PY) -m ruff check raceguard tests
+	$(PY) -m ruff check raceguard tests web demo bench
+	cd racebench && $(abspath $(PY)) -m ruff check .
 
 format: ## Format and autofix
 	$(PY) -m ruff check raceguard tests --fix

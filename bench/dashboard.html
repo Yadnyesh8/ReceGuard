@@ -1,0 +1,140 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face { font-family: Lineal; src: url("../web/static/Lineal-Bold.woff2") format("woff2"); font-weight: 700; }
+:root { --bg:#17191a; --sunk:#101213; --lift:#1f2224; --high:#292c2d; --edge:#303234;
+  --text:#fff; --muted:#aaacad; --blue-text:#8ea8f6; --green-text:#a5dac8;
+  --pass:#3e9e80; --fail:#d4705e; }
+* { box-sizing:border-box; margin:0; padding:0 }
+body { width:1600px; background:var(--bg); color:var(--text);
+  font:15px/1.45 system-ui,-apple-system,sans-serif; padding:56px 64px 48px; }
+h1 { font:700 52px/1 Lineal,system-ui; letter-spacing:.01em }
+h1 span { color:var(--muted) }
+.meta { color:var(--muted); margin-top:14px; font-size:16px; max-width:1180px }
+.ver { color:var(--muted); font-size:13px; margin-top:6px }
+.stages { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin:40px 0 18px }
+.stage { background:var(--lift); border-radius:14px; padding:22px 22px 18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04) }
+.big { font:700 56px/1 Lineal,system-ui; font-variant-numeric:tabular-nums }
+.big em { font-style:normal; color:var(--muted); font-size:28px; margin-left:4px }
+.lbl { margin:10px 0 16px; font-size:16px }
+.sub { color:var(--muted); font-size:13px; margin-top:10px; min-height:19px }
+.strip { display:flex; gap:9px } .strip span { display:flex; gap:3px }
+.stage .u { width:12px; height:20px; border-radius:3px }
+.u { display:inline-block; width:15px; height:22px; border-radius:4px }
+.u.on { background:var(--pass) }
+.u.off { box-shadow:inset 0 0 0 1.5px var(--fail);
+  background:linear-gradient(135deg,transparent 46%,var(--fail) 46% 54%,transparent 54%) }
+.u.ok { background:#5b6163 }
+.u.fa { background:var(--fail) }
+.legend { color:var(--muted); font-size:13px; display:flex; gap:22px; align-items:center; margin-bottom:34px }
+.legend i { vertical-align:-6px; margin-right:7px }
+.grid { display:grid; grid-template-columns:1fr 470px; gap:20px; align-items:stretch }
+.side { display:grid; gap:20px; grid-template-rows:auto 1fr }
+.bars { display:grid; gap:14px; margin-top:16px }
+.bar { display:grid; grid-template-columns:1fr 28px; gap:4px 12px; align-items:center }
+.bar .track { height:10px; border-radius:5px; background:var(--high) }
+.bar .fill { height:100%; border-radius:5px; background:var(--fail) }
+.bar b { font-variant-numeric:tabular-nums; text-align:right }
+.bar .why { grid-column:1/-1; color:var(--muted); font-size:13px }
+.panel { background:var(--lift); border-radius:16px; padding:28px 30px }
+h2 { font:700 24px/1.1 Lineal,system-ui; margin-bottom:6px }
+.lead { color:var(--muted); margin-bottom:16px }
+table { width:100%; border-collapse:collapse }
+td { padding:14px 12px 14px 0; vertical-align:top; border-top:1px solid var(--high) }
+tr.grp td { border:0; padding:22px 0 6px; color:var(--blue-text); font-size:14px }
+tr.grp:first-child td { padding-top:4px }
+td.t { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:14px; width:150px }
+td.num { font-variant-numeric:tabular-nums; width:116px }
+.dim { color:var(--muted); font-size:13px }
+b.warn { font-weight:500; color:#e6b98a }
+td.res { width:300px } td.res.ok { color:var(--green-text) } td.res.bad { color:#f0b3a8 }
+.g { display:inline-block; width:10px; height:16px; border-radius:3px; margin-right:9px; vertical-align:-3px }
+.g.on { background:var(--pass) } .g.off { box-shadow:inset 0 0 0 1.5px var(--fail);
+  background:linear-gradient(135deg,transparent 44%,var(--fail) 44% 56%,transparent 56%) }
+.kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:6px 0 14px }
+.kpis div { background:var(--high); border-radius:12px; padding:14px 16px }
+.kpis b { display:block; font:700 38px/1 Lineal,system-ui; font-variant-numeric:tabular-nums }
+.kpis span { color:var(--muted); font-size:13px }
+.conf { font-variant-numeric:tabular-nums; margin-bottom:20px }
+.cases .row { display:flex; gap:3px }
+.cc { display:flex; flex-direction:column; align-items:center; gap:4px }
+.cc:nth-child(14), .hard .cc:nth-child(10) { margin-right:10px }
+.hard .cc:nth-child(14) { margin-right:0 }
+h2.next { margin-top:34px }
+.cc small { color:var(--muted); font-size:10px; font-variant-numeric:tabular-nums }
+.cases .u { width:17px; height:26px }
+.axis { display:flex; gap:10px; color:var(--muted); font-size:12px; margin-top:6px }
+.axis span:first-child { width:280px } .hard .axis span:first-child { width:200px }
+.key { list-style:none; display:flex; flex-wrap:wrap; gap:8px 18px; margin:18px 0 0; color:var(--muted); font-size:13px }
+.key i { width:11px; height:16px; vertical-align:-4px; margin-right:6px }
+.note { color:var(--muted); font-size:13px; margin-top:14px }
+.foot { color:var(--muted); font-size:13px; margin-top:24px; max-width:1100px }
+</style></head><body>
+<h1>RaceGuard <span>benchmark</span></h1>
+<p class="meta">Each target ran in a fresh copy of its app: scan, prove the race with concurrent requests
+against real PostgreSQL, apply the fix, run the app's tests, then try the race again.</p>
+<p class="ver">v0.1.0 · 2026-12-21 · Darwin arm64, Python 3.13.15</p>
+<div class="stages">
+  <div class="stage"><div class="big">14<em>/14</em></div><div class="lbl">detected by the scanner</div><div class="strip"><span><i class="u on" title="purchase"></i><i class="u on" title="transfer"></i><i class="u on" title="coupon_redeem"></i><i class="u on" title="signup"></i><i class="u on" title="team_join"></i></span><span><i class="u on" title="card_transfer"></i><i class="u on" title="offer_accept"></i><i class="u on" title="gift_redeem"></i><i class="u on" title="register"></i><i class="u on" title="invite_limit"></i><i class="u on" title="staff_limit"></i><i class="u on" title="promo_once"></i><i class="u on" title="vote_once"></i><i class="u on" title="email_reward"></i></span></div><div class="sub"></div></div>
+  <div class="stage"><div class="big">13<em>/14</em></div><div class="lbl">race proven live</div><div class="strip"><span><i class="u on" title="purchase"></i><i class="u on" title="transfer"></i><i class="u on" title="coupon_redeem"></i><i class="u on" title="signup"></i><i class="u on" title="team_join"></i></span><span><i class="u on" title="card_transfer"></i><i class="u on" title="offer_accept"></i><i class="u on" title="gift_redeem"></i><i class="u off" title="register"></i><i class="u on" title="invite_limit"></i><i class="u on" title="staff_limit"></i><i class="u on" title="promo_once"></i><i class="u on" title="vote_once"></i><i class="u on" title="email_reward"></i></span></div><div class="sub">invariant broken in every trial</div></div>
+  <div class="stage"><div class="big">7<em>/14</em></div><div class="lbl">fix applied</div><div class="strip"><span><i class="u on" title="purchase"></i><i class="u off" title="transfer"></i><i class="u on" title="coupon_redeem"></i><i class="u on" title="signup"></i><i class="u off" title="team_join"></i></span><span><i class="u off" title="card_transfer"></i><i class="u on" title="offer_accept"></i><i class="u on" title="gift_redeem"></i><i class="u off" title="register"></i><i class="u off" title="invite_limit"></i><i class="u on" title="staff_limit"></i><i class="u on" title="promo_once"></i><i class="u off" title="vote_once"></i><i class="u off" title="email_reward"></i></span></div><div class="sub">patched, reverified, tests passed</div></div>
+  <div class="stage"><div class="big">7<em>/14</em></div><div class="lbl">race gone after the fix</div><div class="strip"><span><i class="u on" title="purchase"></i><i class="u off" title="transfer"></i><i class="u on" title="coupon_redeem"></i><i class="u on" title="signup"></i><i class="u off" title="team_join"></i></span><span><i class="u off" title="card_transfer"></i><i class="u on" title="offer_accept"></i><i class="u on" title="gift_redeem"></i><i class="u off" title="register"></i><i class="u off" title="invite_limit"></i><i class="u on" title="staff_limit"></i><i class="u on" title="promo_once"></i><i class="u off" title="vote_once"></i><i class="u off" title="email_reward"></i></span></div><div class="sub">end-to-end fix rate</div></div>
+  <div class="stage"><div class="big">0<em>/4</em></div>
+    <div class="lbl">correct endpoints flagged</div>
+    <div class="strip"><span><i class="u ok"></i><i class="u ok"></i><i class="u ok"></i><i class="u ok"></i></span></div>
+    <div class="sub">no false alarms</div></div>
+</div>
+<div class="legend"><span><i class="u on"></i>passed</span><span><i class="u off"></i>failed</span>
+  <span>each cell is one target: 5 shop, then 9 held-out realworld</span></div>
+<div class="grid">
+<section class="panel"><h2>Every target</h2>
+<p class="lead">Fixes that fail are thrown away automatically; nothing broken is kept.</p>
+<table><tr class="grp"><td colspan="5">shop · development set</td></tr>
+<tr><td class=t>purchase</td><td>oversell<div class=dim>scanner: oversell</div></td><td class=num>7/7<div class=dim>trials broke</div></td><td>atomic_update</td><td class="res ok"><i class="g on"></i>0/30 trials violated</td></tr>
+<tr><td class=t>transfer</td><td>lost_update<div class=dim>scanner: lost_update, oversell</div></td><td class=num>7/7<div class=dim>trials broke</div></td><td>-</td><td class="res bad"><i class="g off"></i>patch could not be applied</td></tr>
+<tr><td class=t>coupon_redeem</td><td>single_use<div class=dim>scanner: aggregate_limit <b class="warn">label differs</b></div></td><td class=num>7/7<div class=dim>trials broke</div></td><td>advisory_lock</td><td class="res ok"><i class="g on"></i>0/30 trials violated</td></tr>
+<tr><td class=t>signup</td><td>duplicate_insert<div class=dim>scanner: duplicate_insert</div></td><td class=num>7/7<div class=dim>trials broke</div></td><td>insert_on_conflict</td><td class="res ok"><i class="g on"></i>held; trial count not recorded</td></tr>
+<tr><td class=t>team_join</td><td>aggregate_limit<div class=dim>scanner: aggregate_limit</div></td><td class=num>7/7<div class=dim>trials broke</div></td><td>advisory_lock</td><td class="res bad"><i class="g off"></i>no patch generated for this shape</td></tr>
+<tr class="grp"><td colspan="5">realworld · held out, rebuilt from public bug reports</td></tr>
+<tr><td class=t>card_transfer</td><td>lost_update<div class=dim>scanner: lost_update, oversell</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>-</td><td class="res bad"><i class="g off"></i>patch could not be applied</td></tr>
+<tr><td class=t>offer_accept</td><td>single_use<div class=dim>scanner: single_use</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>atomic_update</td><td class="res ok"><i class="g on"></i>0/20 trials violated</td></tr>
+<tr><td class=t>gift_redeem</td><td>single_use<div class=dim>scanner: single_use</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>atomic_update</td><td class="res ok"><i class="g on"></i>0/20 trials violated</td></tr>
+<tr><td class=t>register</td><td>duplicate_insert<div class=dim>scanner: duplicate_insert</div></td><td class=num>-<div class=dim>not reproduced</div></td><td>-</td><td class="res bad"><i class="g off"></i>the race did not reproduce before the fix, so there is nothing to prove</td></tr>
+<tr><td class=t>invite_limit</td><td>oversell<div class=dim>scanner: oversell</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>atomic_update</td><td class="res bad"><i class="g off"></i>no patch generated for this shape</td></tr>
+<tr><td class=t>staff_limit</td><td>aggregate_limit<div class=dim>scanner: aggregate_limit</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>advisory_lock</td><td class="res ok"><i class="g on"></i>0/20 trials violated</td></tr>
+<tr><td class=t>promo_once</td><td>duplicate_insert<div class=dim>scanner: duplicate_insert</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>insert_on_conflict</td><td class="res ok"><i class="g on"></i>held; trial count not recorded</td></tr>
+<tr><td class=t>vote_once</td><td>duplicate_insert<div class=dim>scanner: duplicate_insert, lost_update</div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>optimistic_version</td><td class="res bad"><i class="g off"></i>patch rejected: race still reproduced</td></tr>
+<tr><td class=t>email_reward</td><td>single_use<div class=dim>scanner: lost_update <b class="warn">label differs</b></div></td><td class=num>5/5<div class=dim>trials broke</div></td><td>optimistic_version</td><td class="res bad"><i class="g off"></i>patch rejected: race still reproduced</td></tr></table></section>
+<div class="side">
+<section class="panel rb">
+  <h2>racebench, standard suite</h2>
+  <p class="lead">20 endpoints. The runner broke 14 of
+  14 vulnerable ones and 6 of 6 safe controls held,
+  3 runs each, no added delay.</p>
+  <div class="kpis">
+    <div><b>100.0</b><span>precision %</span></div>
+    <div><b>100.0</b><span>recall %</span></div>
+    <div><b>100.0</b><span>F1 %</span></div>
+    <div><b>0.0</b><span>false-positive rate %</span></div>
+  </div>
+  <div class="conf">TP 14 · FP 0 · TN 6 · FN 0
+    <span class="dim">· lines located 100.0% of hits</span></div>
+  <div class="cases"><div class="row"><span class="cc"><i class="u on" title="V01 caught"></i><small>01</small></span><span class="cc"><i class="u on" title="V02 caught"></i><small>02</small></span><span class="cc"><i class="u on" title="V03 caught"></i><small>03</small></span><span class="cc"><i class="u on" title="V04 caught"></i><small>04</small></span><span class="cc"><i class="u on" title="V05 caught"></i><small>05</small></span><span class="cc"><i class="u on" title="V06 caught"></i><small>06</small></span><span class="cc"><i class="u on" title="V07 caught"></i><small>07</small></span><span class="cc"><i class="u on" title="V08 caught"></i><small>08</small></span><span class="cc"><i class="u on" title="V09 caught"></i><small>09</small></span><span class="cc"><i class="u on" title="V10 caught"></i><small>10</small></span><span class="cc"><i class="u on" title="V11 caught"></i><small>11</small></span><span class="cc"><i class="u on" title="V12 caught"></i><small>12</small></span><span class="cc"><i class="u on" title="V13 caught"></i><small>13</small></span><span class="cc"><i class="u on" title="V14 caught"></i><small>14</small></span><span class="cc"><i class="u ok" title="S01 quiet, correct"></i><small>01</small></span><span class="cc"><i class="u ok" title="S02 quiet, correct"></i><small>02</small></span><span class="cc"><i class="u ok" title="S03 quiet, correct"></i><small>03</small></span><span class="cc"><i class="u ok" title="S04 quiet, correct"></i><small>04</small></span><span class="cc"><i class="u ok" title="S05 quiet, correct"></i><small>05</small></span><span class="cc"><i class="u ok" title="S06 quiet, correct"></i><small>06</small></span></div>
+    <div class="axis"><span>V01 to V14 vulnerable</span><span>S01 to S06 safe</span></div></div>
+  <p class="note">Missed: none. False alarms: none.</p>
+  <h2 class="next">Hard suite, first run</h2>
+  <p class="lead">3 of 10 races found on code the scanner had not seen.
+  10 of 10 after it was changed because of these cases.</p>
+  <div class="cases hard"><div class="row"><span class="cc"><i class="u on" title="H01 caught"></i><small>01</small></span><span class="cc"><i class="u off" title="H02 missed"></i><small>02</small></span><span class="cc"><i class="u off" title="H03 missed"></i><small>03</small></span><span class="cc"><i class="u off" title="H04 missed"></i><small>04</small></span><span class="cc"><i class="u on" title="H05 caught"></i><small>05</small></span><span class="cc"><i class="u off" title="H06 missed"></i><small>06</small></span><span class="cc"><i class="u off" title="H07 missed"></i><small>07</small></span><span class="cc"><i class="u off" title="H08 missed"></i><small>08</small></span><span class="cc"><i class="u on" title="H09 caught"></i><small>09</small></span><span class="cc"><i class="u off" title="H10 missed"></i><small>10</small></span><span class="cc"><i class="u ok" title="H11 quiet, correct"></i><small>11</small></span><span class="cc"><i class="u ok" title="H12 quiet, correct"></i><small>12</small></span><span class="cc"><i class="u ok" title="H13 quiet, correct"></i><small>13</small></span><span class="cc"><i class="u ok" title="H14 quiet, correct"></i><small>14</small></span><span class="cc"><i class="u ok" title="H15 quiet, correct"></i><small>15</small></span></div>
+    <div class="axis"><span>H01 to H10 vulnerable</span><span>H11 to H15 safe</span></div></div>
+  <ul class="key">
+    <li><i class="u on"></i>caught</li><li><i class="u off"></i>missed</li>
+    <li><i class="u ok"></i>safe, left alone</li><li><i class="u fa"></i>false alarm</li>
+  </ul>
+  <p class="note">Missed: H02, H03, H04, H06, H07, H08, H10. False alarms: none.</p>
+</section><section class="panel"><h2>Where the other 7 stopped</h2>
+<p class="lead">The scanner found 14 of 14; these stopped later in the pipeline.</p><div class="bars"><div class="bar"><div class="track"><div class="fill" style="width:100%"></div></div><b>2</b><div class=why><span style='color:var(--text)'>patch could not be applied</span>: routes with two findings; the second patch no longer fits the rewritten file (transfer, card_transfer)</div></div><div class="bar"><div class="track"><div class="fill" style="width:100%"></div></div><b>2</b><div class=why><span style='color:var(--text)'>no patch generated for this shape</span>: the codemod for the chosen strategy does not recognise this handler (team_join, invite_limit)</div></div><div class="bar"><div class="track"><div class="fill" style="width:100%"></div></div><b>2</b><div class=why><span style='color:var(--text)'>patch rejected: race still reproduced</span>: optimistic_version did not close the window; reverify caught it (vote_once, email_reward)</div></div><div class="bar"><div class="track"><div class="fill" style="width:50%"></div></div><b>1</b><div class=why><span style='color:var(--text)'>the race did not reproduce before the fix, so there is nothing to prove</span>: register</div></div></div></section></div>
+</div>
+<p class="foot">"Race gone" means the same harness could not reproduce it in 20 to 30 trials:
+evidence bounded by trials, seed and concurrency, not a proof of correctness.</p>
+<script>document.body.dataset.h = document.documentElement.scrollHeight</script>
+</body></html>
