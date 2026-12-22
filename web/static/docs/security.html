@@ -67,7 +67,7 @@
   <h2>Project</h2>
   <ul>
     <li><a href="/docs/security.html" aria-current="page">Sandbox and limits</a>
-      <ul><li><a href="#container-mode-the-default">Container mode, the default</a></li><li><a href="#inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</a></li><li><a href="#the-governor-is-not-optional">The governor is not optional</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#supply-chain">Supply chain</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul>
+      <ul><li><a href="#container-mode-the-default">Container mode, the default</a></li><li><a href="#inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</a></li><li><a href="#the-governor-is-not-optional">The governor is not optional</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#uploaded-workspaces">Uploaded workspaces</a></li><li><a href="#supply-chain">Supply chain</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul>
     </li>
     <li><a href="/docs/security-policy.html">Security policy</a>
     </li>
@@ -130,6 +130,25 @@ folders get pasted into issues.</p>
 <p>An undefined environment variable is an <strong>error</strong>, not an empty string.
 Substituting <code>&quot;&quot;</code> silently produces an unauthenticated request that 401s, after
 which the run would report &quot;not reproduced&quot;, which would be a lie.</p>
+<h2 id="uploaded-workspaces">Uploaded workspaces</h2>
+<p>A server that accepts uploads runs other people's code on purpose. What it does
+about that:</p>
+<ul>
+<li>Archives are read in memory and checked before anything is written. Absolute
+paths, <code>..</code>, symlinks, hardlinks, devices and FIFOs are refused, and reading
+stops at the size limit however small the archive was.</li>
+<li>The secret and build-output exclusions run again on the server, so a client
+that skips them still cannot store a key there.</li>
+<li>Uploads always need a key. A workspace answers only to the key that made it.</li>
+<li><code>CLOUD_API_KEY</code> and <code>RACEGUARD_MCP_TOKENS</code> leave the server's environment at
+startup, so an uploaded <code>raceguard.yaml</code> or app cannot read them from there.</li>
+</ul>
+<p>What it does not do: <strong>uploaded code is not isolated from the server.</strong> It runs
+as the server's user, so whoever holds a key with the <code>verify</code> scope can reach
+whatever that user can, other workspaces included. Run one deployment for each
+group of people who already trust each other, in a container with no cloud
+credentials and no Docker socket, as <code>docker-compose.yml</code> does. Set
+<code>RACEGUARD_MCP_VERIFY=false</code> for a server that only needs to scan.</p>
 <h2 id="supply-chain">Supply chain</h2>
 <p>Pin the PostgreSQL image by digest, pin every dependency with a lock file, and
 enable Dependabot. <code>raceguard doctor</code> warns when the image is pinned only by

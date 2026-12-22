@@ -12,6 +12,9 @@
 #     -e RACEGUARD_MCP_HOST=0.0.0.0 -e RACEGUARD_MCP_TOKENS=s3cret:verify \
 #     -e RACEGUARD_MCP_VERIFY=false \
 #     -v "$PWD:/src" ghcr.io/yadnyesh8/receguard mcp serve
+#
+# To run uploaded projects as well, see docker-compose.yml. Their dependencies
+# have to be in the image: --build-arg APP_PACKAGES="fastapi uvicorn sqlalchemy".
 
 FROM python:3.12-slim AS build
 
@@ -39,6 +42,9 @@ COPY --from=build /build/dist/*.whl /tmp/
 RUN WHEEL="$(ls /tmp/raceguard_cli-*.whl)" \
     && pip install --no-cache-dir "${WHEEL}[harness,mcp]" \
     && rm -f /tmp/*.whl
+
+ARG APP_PACKAGES=""
+RUN if [ -n "$APP_PACKAGES" ]; then pip install --no-cache-dir $APP_PACKAGES; fi
 
 RUN useradd --create-home --shell /bin/bash raceguard
 USER raceguard

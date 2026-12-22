@@ -50,6 +50,11 @@ commands from the config, executed on the host in both modes. Treat a
 `raceguard.yaml` from an untrusted source the way you would treat a Makefile
 from one.
 
+* **Uploaded workspaces.** A hosted MCP server with a key configured runs
+  uploaded applications as its own user, not in a container per upload. A key
+  with the `verify` scope is therefore permission to run code on that server.
+  [docs/security.md](docs/security.md) covers what is checked and what is not.
+
 ### Denial of service, by construction
 
 RaceGuard is a load generator. The governor is mandatory, not a setting: a

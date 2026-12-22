@@ -300,6 +300,8 @@ def test_every_tool_is_listed_with_cost_and_annotations():
             tools = (await app.rpc("tools/list")).json()["result"]["tools"]
             by_name = {t["name"]: t for t in tools}
             assert set(by_name) == {
+                "upload_workspace",
+                "update_workspace_files",
                 "analyze_handler",
                 "check_hygiene",
                 "get_finding",

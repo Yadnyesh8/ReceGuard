@@ -43,7 +43,7 @@
   <h2>Use it</h2>
   <ul>
     <li><a href="/docs/cli.html" aria-current="page">Commands</a>
-      <ul><li><a href="#scan">scan</a></li><li><a href="#verify">verify</a></li><li><a href="#fix">fix</a></li><li><a href="#init">init</a></li><li><a href="#adopt">adopt</a></li><li><a href="#report">report</a></li><li><a href="#clean">clean</a></li><li><a href="#doctor">doctor</a></li><li><a href="#version">version</a></li><li><a href="#ci">ci</a></li><li><a href="#baseline-write">baseline write</a></li><li><a href="#baseline-check">baseline check</a></li><li><a href="#mcp-serve">mcp serve</a></li><li><a href="#mcp-install">mcp install</a></li></ul>
+      <ul><li><a href="#scan">scan</a></li><li><a href="#verify">verify</a></li><li><a href="#fix">fix</a></li><li><a href="#init">init</a></li><li><a href="#adopt">adopt</a></li><li><a href="#report">report</a></li><li><a href="#clean">clean</a></li><li><a href="#doctor">doctor</a></li><li><a href="#version">version</a></li><li><a href="#ci">ci</a></li><li><a href="#upload-workspace">upload-workspace</a></li><li><a href="#baseline-write">baseline write</a></li><li><a href="#baseline-check">baseline check</a></li><li><a href="#mcp-serve">mcp serve</a></li><li><a href="#mcp-install">mcp install</a></li></ul>
     </li>
     <li><a href="/docs/configuration.html">Configuration</a>
     </li>
@@ -495,6 +495,38 @@ snippets it will not edit into your files for you.</p>
 <td data-label="Option"><code>--category</code></td>
 <td data-label="Default"><code>raceguard</code></td>
 <td data-label="Meaning">SARIF category.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="upload-workspace">upload-workspace</h2>
+<p>Send a project to a hosted RaceGuard server and print its workspace id.</p>
+<p>The first run uploads everything that .gitignore and the secret filter let
+through. Later runs send only what changed. The key comes from CLOUD_API_KEY.</p>
+<div class="copy"><pre tabindex="0"><code>raceguard upload-workspace [REPO_PATH] [OPTIONS]
+</code></pre></div>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Option"><code>REPO_PATH</code></td>
+<td data-label="Default"><code>.</code></td>
+<td data-label="Meaning">Project to send.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--url</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">The server's address.</td>
+</tr>
+<tr>
+<td data-label="Option"><code>--json</code></td>
+<td data-label="Default"></td>
+<td data-label="Meaning">Print the full report as JSON.</td>
 </tr>
 </tbody>
 </table></div>

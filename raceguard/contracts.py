@@ -181,6 +181,16 @@ class Invariant(BaseModel):
 # --------------------------------------------------------------------------
 
 
+class Timings(BaseModel):
+    """Where the wall clock went, in milliseconds. None: that step did not run."""
+
+    upload_ms: float | None = None  # first sync: hash, pack, send, store
+    delta_sync_ms: float | None = None  # later syncs: only what changed
+    static_ms: float | None = None
+    sandbox_boot_ms: float | None = None  # copy, widen and start the app, all trials
+    dynamic_ms: float | None = None  # reset, burst and check, all trials
+
+
 class TrialRecord(BaseModel):
     index: int
     concurrency: int

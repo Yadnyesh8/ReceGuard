@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Literal
 
 from ..errors import ConfigError
+from ..sync.packager import MB, Limits
 
 Transport = Literal["stdio", "http"]
 
@@ -58,12 +59,29 @@ class MCPSettings:
     log_format: Literal["text", "json", "auto"] = "auto"  # auto: json over http, text on stdio
     default_trials: int = 10
     shutdown_grace_s: int = 30
+    # stdio: where project code is sent. Set, it turns the scanning and live
+    # tools into calls against that server.
+    cloud_api_url: str = ""
+    cloud_api_key: str = ""
+    # http: uploaded workspaces.
+    workspaces_enabled: bool = True
+    workspace_dir: Path = Path("/tmp/workspaces")
+    workspace_ttl_s: int = 1800
+    limits: Limits = field(default_factory=Limits)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MCPSettings:
         env = dict(os.environ if env is None else env)
         raw_tokens = env.get("RACEGUARD_MCP_TOKENS", "")
         tokens = [t.strip() for t in raw_tokens.split(",") if t.strip()]
+        cloud_api_key = env.get("CLOUD_API_KEY", "").strip()
+        if ":" in cloud_api_key or "," in cloud_api_key:
+            raise ConfigError(
+                "CLOUD_API_KEY contains ':' or ','",
+                hint="use letters, digits, '-' and '_', e.g. `openssl rand -hex 32`",
+            )
+        if cloud_api_key:
+            tokens.append(f"{cloud_api_key}:verify")
         root = env.get("RACEGUARD_MCP_ROOT")
         transport = env.get("RACEGUARD_MCP_TRANSPORT", "stdio").strip().lower()
         if transport not in {"stdio", "http"}:
@@ -91,6 +109,16 @@ class MCPSettings:
             log_format=_log_format(env.get("RACEGUARD_LOG_FORMAT")),
             default_trials=_int(env.get("RACEGUARD_MCP_TRIALS"), 10),
             shutdown_grace_s=_int(env.get("RACEGUARD_MCP_SHUTDOWN_GRACE"), 30),
+            cloud_api_url=env.get("CLOUD_API_URL", "").strip().rstrip("/"),
+            cloud_api_key=cloud_api_key,
+            workspaces_enabled=_bool(env.get("RACEGUARD_MCP_WORKSPACES"), True),
+            workspace_dir=Path(env.get("WORKSPACE_STORAGE_DIR") or "/tmp/workspaces"),
+            workspace_ttl_s=max(1, _int(env.get("WORKSPACE_TTL_SECONDS"), 1800)),
+            limits=Limits(
+                max_total_bytes=max(1, _int(env.get("MAX_UPLOAD_MB"), 25)) * MB,
+                max_file_bytes=max(1, _int(env.get("MAX_FILE_MB"), 2)) * MB,
+                max_files=max(1, _int(env.get("MAX_FILES"), 2000)),
+            ),
         )
 
     @property

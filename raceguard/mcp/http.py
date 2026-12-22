@@ -17,10 +17,15 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from mcp.server.transport_security import RequestBodyLimitMiddleware
+from starlette.datastructures import UploadFile
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 
 from .. import __version__ as TOOL_VERSION
+from ..cloud.workspace_manager import WorkspaceInfo, WorkspaceManager
+from ..errors import RaceGuardError, WorkspaceError
+from ..sync.packager import MB, unpack
 from .auth import StaticTokenVerifier
 from .budget import current_client, current_scopes
 from .runtime import Runtime
@@ -84,9 +89,89 @@ def register_routes(mcp, runtime: Runtime) -> None:
             )
             return PlainTextResponse(text, media_type="text/plain; version=0.0.4")
 
+    if runtime.workspaces is not None:
+        _register_workspace_routes(mcp, runtime.workspaces)
+
+
+def _register_workspace_routes(mcp, workspaces: WorkspaceManager) -> None:
+    """``/v1/workspaces``. HostedApp has already required a token and capped the
+    body; the owner of a workspace is the client that token identifies."""
+
+    def answered(handler):
+        async def endpoint(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except WorkspaceError as exc:
+                body = {"error": exc.message, "hint": exc.hint, "code": exc.code}
+                return JSONResponse(
+                    {**body, "retry_after_s": exc.retry_after_s}, status_code=exc.status
+                )
+            except RaceGuardError as exc:
+                log.error("workspace storage: %s", exc.render())
+                return JSONResponse(
+                    {"error": "workspace storage is misconfigured", "code": "server_misconfigured"},
+                    status_code=500,
+                )
+
+        return endpoint
+
+    async def bundle_and_fields(request: Request) -> tuple[dict[str, bytes], dict[str, str]]:
+        async with request.form(max_files=1, max_fields=4, max_part_size=4 * MB) as form:
+            fields = {k: v for k, v in form.items() if isinstance(v, str)}
+            bundle = form.get("bundle")
+            if not isinstance(bundle, UploadFile):
+                raise WorkspaceError(
+                    "no file field named 'bundle'",
+                    code="invalid_request",
+                    hint="send the tar.gz as multipart/form-data",
+                )
+            files = await asyncio.to_thread(unpack, bundle.file, workspaces.limits)
+        return files, fields
+
+    def described(info: WorkspaceInfo, status: int = 200, **more) -> Response:
+        return JSONResponse({**info.model_dump(mode="json"), **more}, status_code=status)
+
+    @mcp.custom_route("/v1/workspaces/upload", methods=["POST"], include_in_schema=False)
+    @answered
+    async def upload(request: Request) -> Response:
+        files, _ = await bundle_and_fields(request)
+        info = await asyncio.to_thread(workspaces.create, current_client.get(), files)
+        return described(info, 201, manifest=info.manifest)
+
+    @mcp.custom_route(
+        "/v1/workspaces/{workspace_id}/files", methods=["PATCH"], include_in_schema=False
+    )
+    @answered
+    async def patch(request: Request) -> Response:
+        files, fields = await bundle_and_fields(request)
+        try:
+            deleted = json.loads(fields.get("deleted") or "[]")
+        except ValueError:
+            deleted = None
+        if not isinstance(deleted, list) or not all(isinstance(p, str) for p in deleted):
+            raise WorkspaceError("'deleted' is not a JSON list of paths", code="invalid_request")
+        info = await asyncio.to_thread(
+            workspaces.update,
+            request.path_params["workspace_id"],
+            current_client.get(),
+            files,
+            deleted,
+            base_manifest_hash=fields.get("base_manifest_hash"),
+        )
+        return described(info)
+
+    @mcp.custom_route("/v1/workspaces/{workspace_id}", methods=["DELETE"], include_in_schema=False)
+    @answered
+    async def delete(request: Request) -> Response:
+        await asyncio.to_thread(
+            workspaces.delete, request.path_params["workspace_id"], current_client.get()
+        )
+        return Response(status_code=204)
+
 
 class HostedApp:
-    """ASGI wrapper: bearer auth on the protocol path, drain on shutdown."""
+    """ASGI wrapper: bearer auth and body limits on the paths that carry code,
+    workspace cleanup while running, drain on shutdown."""
 
     def __init__(
         self,
@@ -100,13 +185,20 @@ class HostedApp:
         self.runtime = runtime
         self.verifier = verifier
         self.protected_path = protected_path
+        self.uploads = RequestBodyLimitMiddleware(app, runtime.settings.limits.max_total_bytes + MB)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan":
-            await self.app(scope, self._draining_receive(receive), send)
+            sweeper = asyncio.create_task(self._sweep())
+            try:
+                await self.app(scope, self._draining_receive(receive), send)
+            finally:
+                sweeper.cancel()
             return
-        if scope["type"] == "http" and scope.get("path", "").startswith(self.protected_path):
-            identity = self._identify(scope)
+        path = scope.get("path", "")
+        uploading = path.startswith("/v1/")
+        if scope["type"] == "http" and (uploading or path.startswith(self.protected_path)):
+            identity = self._identify(scope, anonymous=not uploading)
             if identity is None:
                 await _unauthorized(send)
                 return
@@ -114,17 +206,35 @@ class HostedApp:
             client_token = current_client.set(client)
             scopes_token = current_scopes.set(scopes)
             try:
-                await self.app(scope, receive, send)
+                if uploading:
+                    await self.uploads(scope, receive, send)  # type: ignore[arg-type]
+                else:
+                    await self.app(scope, receive, send)
             finally:
                 current_scopes.reset(scopes_token)
                 current_client.reset(client_token)
             return
         await self.app(scope, receive, send)
 
-    def _identify(self, scope: Scope) -> tuple[str, frozenset[str]] | None:
+    async def _sweep(self) -> None:
+        workspaces = self.runtime.workspaces
+        if workspaces is None:
+            return
+        while True:
+            await asyncio.sleep(min(60, workspaces.ttl_s / 2))
+            try:
+                await asyncio.to_thread(workspaces.sweep)
+            except Exception:  # noqa: BLE001 - one bad pass must not end cleanup for good
+                log.exception("workspace cleanup failed")
+
+    def _identify(
+        self, scope: Scope, *, anonymous: bool = True
+    ) -> tuple[str, frozenset[str]] | None:
+        """``anonymous=False`` on uploads: a multipart POST needs no preflight, so
+        on an open loopback server any web page could send one."""
         # First, because the proxy this mode exists for forwards the header it
         # authenticated, and that token means nothing to an empty verifier.
-        if self.runtime.settings.allow_anonymous and not self.verifier.configured:
+        if anonymous and self.runtime.settings.allow_anonymous and not self.verifier.configured:
             client = scope.get("client") or ("anon", 0)
             return f"anon_{client[0]}", frozenset()
         header = b""
@@ -159,6 +269,10 @@ class HostedApp:
                             budget.in_flight,
                             grace,
                         )
+                # Before shutdown is acknowledged: uvicorn does not wait for
+                # anything the lifespan task does after that.
+                if self.runtime.workspaces is not None:
+                    await asyncio.to_thread(self.runtime.workspaces.close)
             return message
 
         return wrapped
@@ -166,7 +280,7 @@ class HostedApp:
 
 async def _unauthorized(send: Send) -> None:
     body = json.dumps(
-        {"error": "unauthorized", "hint": "send `Authorization: Bearer <token>` for /mcp"}
+        {"error": "unauthorized", "hint": "send `Authorization: Bearer <token>`"}
     ).encode()
     await send(
         {

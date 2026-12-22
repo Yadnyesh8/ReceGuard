@@ -277,6 +277,8 @@ def create_app(database: Path | str, *, host: str = "127.0.0.1", port: int = 800
     # Not negotiable here: anyone can register, and verification runs code.
     settings.verify_enabled = settings.allow_anonymous = settings.allow_any_path = False
     settings.metrics_enabled = False
+    # Vercel shares no disk between instances, and the site says it never sees your code.
+    settings.workspaces_enabled = False
     hosted, _ = build_http_app(settings)
     hosted.verifier = AccountVerifier(accounts)
 

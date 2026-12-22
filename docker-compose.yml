@@ -1,0 +1,58 @@
+# The cloud side: takes uploaded projects, scans them, and runs them to prove or
+# clear a finding. Copy .env.example to .env and set CLOUD_API_KEY first.
+#
+#   docker compose up --build
+#
+# Anyone with the key can run code in this container, so give it nothing else to
+# reach: no Docker socket, no cloud credentials, and only the scratch database.
+
+services:
+  raceguard:
+    build:
+      context: .
+      args:
+        APP_PACKAGES: ${APP_PACKAGES:-fastapi uvicorn sqlalchemy asyncpg psycopg[binary] aiosqlite pydantic-settings python-multipart}
+    # No init or healthcheck here: each is another process holding CLOUD_API_KEY
+    # in an environment that uploaded code, running as the same user, could read.
+    command: ["mcp", "serve"]
+    ports:
+      # Put a TLS proxy in front before opening this beyond the machine.
+      - "127.0.0.1:${RACEGUARD_MCP_PORT:-8765}:8765"
+    environment:
+      CLOUD_API_KEY: ${CLOUD_API_KEY:?set CLOUD_API_KEY in .env}
+      WORKSPACE_STORAGE_DIR: ${WORKSPACE_STORAGE_DIR:-/tmp/workspaces}
+      WORKSPACE_TTL_SECONDS: ${WORKSPACE_TTL_SECONDS:-1800}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
+      RACEGUARD_MCP_TRANSPORT: http
+      RACEGUARD_MCP_HOST: 0.0.0.0
+      # Hostnames clients use, when a proxy sits in front.
+      RACEGUARD_MCP_ALLOWED_HOSTS: ${RACEGUARD_MCP_ALLOWED_HOSTS:-}
+      # Without this, /readyz waits for a Docker daemon this container does not have.
+      RACEGUARD_DATABASE_URL: postgresql://raceguard:raceguard@db:5432/raceguard
+      # For uploaded apps that read their database from the environment.
+      DATABASE_URL: postgresql://raceguard:raceguard@db:5432/raceguard
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 2g
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: raceguard
+      POSTGRES_PASSWORD: raceguard
+      POSTGRES_DB: raceguard
+    # Scratch data only: it is gone when the container is.
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "raceguard"]
+      interval: 2s
+      timeout: 3s
+      retries: 20

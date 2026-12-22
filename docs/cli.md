@@ -175,6 +175,23 @@ raceguard ci [PATH] [OPTIONS]
 | `--comment`, `--no-comment` |  | Sticky PR/MR comment. |
 | `--category` | `raceguard` | SARIF category. |
 
+## upload-workspace
+
+Send a project to a hosted RaceGuard server and print its workspace id.
+
+The first run uploads everything that .gitignore and the secret filter let
+through. Later runs send only what changed. The key comes from CLOUD_API_KEY.
+
+```
+raceguard upload-workspace [REPO_PATH] [OPTIONS]
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `REPO_PATH` | `.` | Project to send. |
+| `--url` |  | The server's address. |
+| `--json` |  | Print the full report as JSON. |
+
 ## baseline write
 
 Record every current finding's fingerprint so the next run does not gate on it.

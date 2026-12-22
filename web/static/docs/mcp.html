@@ -49,7 +49,7 @@
     <li><a href="/docs/ci.html">CI</a>
     </li>
     <li><a href="/docs/mcp.html" aria-current="page">MCP server</a>
-      <ul><li><a href="#for-an-editor-stdio">For an editor (stdio)</a></li><li><a href="#for-hosting-streamable-http">For hosting (streamable HTTP)</a></li><li><a href="#on-render">On Render</a></li><li><a href="#tools">Tools</a></li><li><a href="#resources-and-prompts">Resources and prompts</a></li><li><a href="#settings">Settings</a></li></ul>
+      <ul><li><a href="#for-an-editor-stdio">For an editor (stdio)</a></li><li><a href="#for-hosting-streamable-http">For hosting (streamable HTTP)</a></li><li><a href="#checking-local-code-on-a-server">Checking local code on a server</a></li><li><a href="#on-render">On Render</a></li><li><a href="#tools">Tools</a></li><li><a href="#resources-and-prompts">Resources and prompts</a></li><li><a href="#settings">Settings</a></li></ul>
     </li>
   </ul>
   <h2>Findings</h2>
@@ -168,6 +168,74 @@ allowed) to turn enforcement back on once you know the external name.</p>
 <p><code>SIGTERM</code> closes the budget, drains in-flight verifications for up to
 <code>RACEGUARD_MCP_SHUTDOWN_GRACE</code> seconds (default 30) so their containers are
 torn down, and exits.</p>
+<h2 id="checking-local-code-on-a-server">Checking local code on a server</h2>
+<p>A server on another machine cannot open a path on yours. Give the local MCP
+server the cloud's address and it sends the code across instead:</p>
+<div class="copy"><pre tabindex="0"><code>export CLOUD_API_URL=https://raceguard.example.com
+export CLOUD_API_KEY=...        # the same value the server has
+raceguard mcp serve             # the usual stdio server, now a client
+</code></pre></div>
+<p>Tools keep the arguments they had. Each call packages the project, uploads it
+the first time and afterwards sends only what changed, then runs on the server.
+So <code>verify_patch</code> always checks the edit you just made. Results carry a <code>sync</code>
+field with what was sent and, in <code>not_uploaded</code>, what was held back. Two tools
+still run on this machine: <code>get_run</code>, which reads runs recorded here, and
+<code>verify_handler</code>, which imports the app into its own process. Use
+<code>verify_finding</code> to verify on the server.</p>
+<p><strong>What is sent.</strong> Files that every <code>.gitignore</code> allows, at most 2000 of them,
+2 MB each and 25 MB together. Secrets and build output are held back whatever
+<code>.gitignore</code> says: <code>.env</code>, <code>.env.*</code>, <code>*.pem</code>, <code>*.key</code>, <code>id_rsa*</code>, cloud
+credential files, <code>*.db</code>, <code>*.sqlite*</code>, <code>.git/</code>, virtualenvs, <code>node_modules/</code>,
+<code>dist/</code>, <code>build/</code>. Symlinks are not followed. A secret written into a source
+file is still sent, so this does not replace a secret scanner.</p>
+<p>Without an MCP host, upload from a shell. It prints the workspace id:</p>
+<div class="copy"><pre tabindex="0"><code>raceguard upload-workspace path/to/repo
+</code></pre></div>
+<p><strong>The server.</strong> Copy <code>.env.example</code> to <code>.env</code>, set <code>CLOUD_API_KEY</code>, and run
+<code>docker compose up --build</code>. That starts the server and a scratch PostgreSQL
+that uploaded apps find in <code>DATABASE_URL</code>. Live verification imports the
+uploaded app, so its dependencies must be in the image: list them in
+<code>APP_PACKAGES</code>. The port is published on <code>127.0.0.1</code> only. Put a TLS proxy in
+front to open it up, because the client refuses to send a key over plain HTTP to
+another machine.</p>
+<p>Workspaces need a configured key, also on a server that allows anonymous scans:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Takes</th>
+<th>Returns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Endpoint"><code>POST /v1/workspaces/upload</code></td>
+<td data-label="Takes">multipart, a tar.gz in <code>bundle</code></td>
+<td data-label="Returns">201 with <code>workspace_id</code>, <code>file_count</code>, <code>manifest_hash</code>, <code>expires_at</code>, and <code>manifest</code> (path to SHA-256)</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>PATCH /v1/workspaces/{id}/files</code></td>
+<td data-label="Takes"><code>bundle</code>, plus optional <code>deleted</code> (a JSON list) and <code>base_manifest_hash</code></td>
+<td data-label="Returns">the same without <code>manifest</code>, 409 when the patch was made from another version</td>
+</tr>
+<tr>
+<td data-label="Endpoint"><code>DELETE /v1/workspaces/{id}</code></td>
+<td data-label="Takes"></td>
+<td data-label="Returns">204</td>
+</tr>
+</tbody>
+</table></div>
+<p>Errors are JSON with <code>error</code>, <code>hint</code> and a stable <code>code</code>: 400 for an unsafe or
+broken archive, 401 for a bad key, 404 for a workspace that expired or belongs
+to another key, 413 for anything over a limit. An agent connected straight to
+the server can pass <code>workspace_id</code>, <code>files</code> (<code>[{path, content}]</code>) or
+<code>archive_base64</code> to any tool that reads code. It can also keep a copy there with
+<code>upload_workspace</code> and <code>update_workspace_files</code>.</p>
+<p>A workspace belongs to the key that uploaded it and is deleted after 30 minutes
+without use, or when the server stops. A key holds at most ten, and the least
+recently used goes first. The registry lives in the process, so run one replica.</p>
+<p>Anyone whose key has the <code>verify</code> scope can run code on the server as the
+server's user. See <a href="/docs/security.html">Security</a> before sharing one between teams.</p>
 <h2 id="on-render">On Render</h2>
 <p>Render's free web service has no Docker daemon, so <code>verify_handler</code> stays off
 and the service is a scanner for the shop example, which

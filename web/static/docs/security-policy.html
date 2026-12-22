@@ -129,6 +129,12 @@ on a repository you do not control.</li>
 commands from the config, executed on the host in both modes. Treat a
 <code>raceguard.yaml</code> from an untrusted source the way you would treat a Makefile
 from one.</p>
+<ul>
+<li><strong>Uploaded workspaces.</strong> A hosted MCP server with a key configured runs
+uploaded applications as its own user, not in a container per upload. A key
+with the <code>verify</code> scope is therefore permission to run code on that server.
+<a href="/docs/security.html">docs/security.md</a> covers what is checked and what is not.</li>
+</ul>
 <h3 id="denial-of-service-by-construction">Denial of service, by construction</h3>
 <p>RaceGuard is a load generator. The governor is mandatory, not a setting: a
 global concurrency ceiling, minimum spacing between trials, a hard per-run

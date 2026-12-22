@@ -8,6 +8,7 @@ a structured error the agent can read rather than an exception it cannot.
 
 from __future__ import annotations
 
+import contextvars
 from pathlib import Path
 
 from ..config import CONFIG_FILENAME
@@ -21,9 +22,10 @@ class SandboxViolation(ValueError):
 
 
 class Sandbox:
-    def __init__(self, root: Path, *, enforce: bool = True) -> None:
+    def __init__(self, root: Path, *, enforce: bool = True, uploaded: bool = False) -> None:
         self.root = root.resolve()
         self.enforce = enforce
+        self.uploaded = uploaded  # a workspace snapshot: nothing may write inside root
 
     def resolve(self, requested: str | Path | None) -> Path:
         """The absolute path for ``requested``, or raise ``SandboxViolation``."""
@@ -76,3 +78,9 @@ class Sandbox:
             if (directory / ".git").exists():
                 return directory
         return self.root if self.enforce else start
+
+
+# Set for the length of one tool call that names an uploaded workspace.
+current_sandbox: contextvars.ContextVar[Sandbox | None] = contextvars.ContextVar(
+    "raceguard_mcp_sandbox", default=None
+)

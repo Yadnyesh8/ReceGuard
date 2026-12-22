@@ -76,6 +76,68 @@ allowed) to turn enforcement back on once you know the external name.
 `RACEGUARD_MCP_SHUTDOWN_GRACE` seconds (default 30) so their containers are
 torn down, and exits.
 
+## Checking local code on a server
+
+A server on another machine cannot open a path on yours. Give the local MCP
+server the cloud's address and it sends the code across instead:
+
+```
+export CLOUD_API_URL=https://raceguard.example.com
+export CLOUD_API_KEY=...        # the same value the server has
+raceguard mcp serve             # the usual stdio server, now a client
+```
+
+Tools keep the arguments they had. Each call packages the project, uploads it
+the first time and afterwards sends only what changed, then runs on the server.
+So `verify_patch` always checks the edit you just made. Results carry a `sync`
+field with what was sent and, in `not_uploaded`, what was held back. Two tools
+still run on this machine: `get_run`, which reads runs recorded here, and
+`verify_handler`, which imports the app into its own process. Use
+`verify_finding` to verify on the server.
+
+**What is sent.** Files that every `.gitignore` allows, at most 2000 of them,
+2 MB each and 25 MB together. Secrets and build output are held back whatever
+`.gitignore` says: `.env`, `.env.*`, `*.pem`, `*.key`, `id_rsa*`, cloud
+credential files, `*.db`, `*.sqlite*`, `.git/`, virtualenvs, `node_modules/`,
+`dist/`, `build/`. Symlinks are not followed. A secret written into a source
+file is still sent, so this does not replace a secret scanner.
+
+Without an MCP host, upload from a shell. It prints the workspace id:
+
+```
+raceguard upload-workspace path/to/repo
+```
+
+**The server.** Copy `.env.example` to `.env`, set `CLOUD_API_KEY`, and run
+`docker compose up --build`. That starts the server and a scratch PostgreSQL
+that uploaded apps find in `DATABASE_URL`. Live verification imports the
+uploaded app, so its dependencies must be in the image: list them in
+`APP_PACKAGES`. The port is published on `127.0.0.1` only. Put a TLS proxy in
+front to open it up, because the client refuses to send a key over plain HTTP to
+another machine.
+
+Workspaces need a configured key, also on a server that allows anonymous scans:
+
+| Endpoint | Takes | Returns |
+|---|---|---|
+| `POST /v1/workspaces/upload` | multipart, a tar.gz in `bundle` | 201 with `workspace_id`, `file_count`, `manifest_hash`, `expires_at`, and `manifest` (path to SHA-256) |
+| `PATCH /v1/workspaces/{id}/files` | `bundle`, plus optional `deleted` (a JSON list) and `base_manifest_hash` | the same without `manifest`, 409 when the patch was made from another version |
+| `DELETE /v1/workspaces/{id}` | | 204 |
+
+Errors are JSON with `error`, `hint` and a stable `code`: 400 for an unsafe or
+broken archive, 401 for a bad key, 404 for a workspace that expired or belongs
+to another key, 413 for anything over a limit. An agent connected straight to
+the server can pass `workspace_id`, `files` (`[{path, content}]`) or
+`archive_base64` to any tool that reads code. It can also keep a copy there with
+`upload_workspace` and `update_workspace_files`.
+
+A workspace belongs to the key that uploaded it and is deleted after 30 minutes
+without use, or when the server stops. A key holds at most ten, and the least
+recently used goes first. The registry lives in the process, so run one replica.
+
+Anyone whose key has the `verify` scope can run code on the server as the
+server's user. See [Security](security.md) before sharing one between teams.
+
 ## On Render
 
 Render's free web service has no Docker daemon, so `verify_handler` stays off

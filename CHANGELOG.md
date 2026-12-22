@@ -15,6 +15,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Checking local code on a remote MCP server. With `CLOUD_API_URL` and
+  `CLOUD_API_KEY` set, the local server packages the project, uploads it once,
+  sends only later changes, and runs the tools there. Adds
+  `raceguard upload-workspace`, the `/v1/workspaces` endpoints, the
+  `upload_workspace` and `update_workspace_files` tools, `docker-compose.yml`
+  and `.env.example`. See `docs/mcp.md`.
+- Documentation pages on the website, built from the README and `docs/`, with a
+  command reference generated from the CLI and a page on the hygiene rules.
+- `POST /v1/workspaces/upload` returns the SHA-256 of every file it stored.
 - Documentation pages on the website, built from the README and `docs/`, with a
   command reference generated from the CLI and a page on the hygiene rules.
 - The scanner follows calls out of the route body, up to three deep and into

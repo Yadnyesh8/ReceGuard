@@ -85,3 +85,25 @@ class GovernorRefusal(InfrastructureError):
 
 class Interrupted(RaceGuardError):
     exit_code = EXIT_INTERRUPTED
+
+
+class WorkspaceError(RaceGuardError):
+    """Packaging, uploading or opening a workspace failed. ``code`` is stable and
+    ``status`` is the HTTP status the cloud answers with, so both ends of the
+    wire raise the same thing."""
+
+    exit_code = EXIT_INFRA
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        code: str,
+        status: int = 400,
+        hint: str | None = None,
+        retry_after_s: int | None = None,
+    ) -> None:
+        super().__init__(message, hint=hint)
+        self.code = code
+        self.status = status
+        self.retry_after_s = retry_after_s

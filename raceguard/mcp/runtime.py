@@ -8,8 +8,10 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 
+from ..cloud.workspace_manager import WorkspaceManager
+from ..sync.client import CloudClient
 from .budget import Budget
-from .sandbox import Sandbox
+from .sandbox import Sandbox, current_sandbox
 from .settings import MCPSettings
 
 
@@ -76,16 +78,34 @@ class Metrics:
 @dataclass
 class Runtime:
     settings: MCPSettings
-    sandbox: Sandbox
+    project: Sandbox
     budget: Budget
     metrics: Metrics = field(default_factory=Metrics)
+    workspaces: WorkspaceManager | None = None  # http: code uploaded to this server
+    cloud: CloudClient | None = None  # stdio: the server this one sends code to
+
+    @property
+    def sandbox(self) -> Sandbox:
+        """The uploaded workspace this call names, else the project root."""
+        return current_sandbox.get() or self.project
 
     @classmethod
     def from_settings(cls, settings: MCPSettings) -> Runtime:
         enforce = not settings.allow_any_path or settings.transport == "http"
+        http = settings.transport == "http"
         return cls(
             settings=settings,
-            sandbox=Sandbox(settings.project_root, enforce=enforce),
+            workspaces=WorkspaceManager(
+                settings.workspace_dir, ttl_s=settings.workspace_ttl_s, limits=settings.limits
+            )
+            if http and settings.workspaces_enabled and settings.tokens
+            else None,
+            cloud=CloudClient(
+                settings.cloud_api_url, settings.cloud_api_key, limits=settings.limits
+            )
+            if settings.cloud_api_url and not http
+            else None,
+            project=Sandbox(settings.project_root, enforce=enforce),
             budget=Budget(
                 session_cap=settings.session_cap,
                 session_window_s=settings.session_window_s,

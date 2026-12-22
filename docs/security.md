@@ -59,6 +59,27 @@ An undefined environment variable is an **error**, not an empty string.
 Substituting `""` silently produces an unauthenticated request that 401s, after
 which the run would report "not reproduced", which would be a lie.
 
+## Uploaded workspaces
+
+A server that accepts uploads runs other people's code on purpose. What it does
+about that:
+
+* Archives are read in memory and checked before anything is written. Absolute
+  paths, `..`, symlinks, hardlinks, devices and FIFOs are refused, and reading
+  stops at the size limit however small the archive was.
+* The secret and build-output exclusions run again on the server, so a client
+  that skips them still cannot store a key there.
+* Uploads always need a key. A workspace answers only to the key that made it.
+* `CLOUD_API_KEY` and `RACEGUARD_MCP_TOKENS` leave the server's environment at
+  startup, so an uploaded `raceguard.yaml` or app cannot read them from there.
+
+What it does not do: **uploaded code is not isolated from the server.** It runs
+as the server's user, so whoever holds a key with the `verify` scope can reach
+whatever that user can, other workspaces included. Run one deployment for each
+group of people who already trust each other, in a container with no cloud
+credentials and no Docker socket, as `docker-compose.yml` does. Set
+`RACEGUARD_MCP_VERIFY=false` for a server that only needs to scan.
+
 ## Supply chain
 
 Pin the PostgreSQL image by digest, pin every dependency with a lock file, and

@@ -26,6 +26,7 @@ from ..errors import RaceGuardError
 from .budget import VERIFY_SCOPE, current_client, current_scopes
 from .runtime import Runtime
 from .sandbox import SandboxViolation
+from .workspaces import ToolError, cloud_tools
 
 log = logging.getLogger("raceguard.mcp.tools")
 
@@ -40,15 +41,6 @@ VERIFY = ToolAnnotations(
 # --------------------------------------------------------------------------
 # Structured results
 # --------------------------------------------------------------------------
-
-
-class ToolError(BaseModel):
-    """A refusal an agent can act on, rather than an exception it cannot."""
-
-    error: str
-    hint: str | None = None
-    retryable: bool = False
-    retry_after_s: int | None = None
 
 
 class AnalyzeResult(BaseModel):
@@ -107,20 +99,20 @@ class DoctorResult(BaseModel):
 
 def register(mcp, runtime: Runtime) -> None:
     settings = runtime.settings
-    sandbox = runtime.sandbox
+    tool = cloud_tools(mcp, runtime)
     budget = runtime.budget
     metrics = runtime.metrics
 
     def _sandboxed(path: str | None) -> Path | ToolError:
         try:
-            return sandbox.resolve(path)
+            return runtime.sandbox.resolve(path)
         except SandboxViolation as exc:
             return ToolError(
                 error=str(exc),
-                hint=(
-                    f"paths must stay inside {sandbox.root}; start the server with "
-                    f"--project-root to change it"
-                ),
+                hint="use paths relative to the uploaded project root"
+                if runtime.sandbox.uploaded
+                else f"paths must stay inside {runtime.sandbox.root}; start the server with "
+                f"--project-root to change it",
             )
         except OSError as exc:
             return ToolError(error=f"cannot resolve {path!r}: {exc}")
@@ -130,9 +122,11 @@ def register(mcp, runtime: Runtime) -> None:
         from ..scanner import scan as run_scan
         from ..scanner.suppress import suppressions_from
 
-        root = sandbox.anchor(path)
+        root = runtime.sandbox.anchor(path)
         cache = root / ".raceguard" / "cache"
-        config_path = sandbox.find_config(root)
+        if runtime.sandbox.uploaded:
+            cache = runtime.sandbox.root.parent / "cache"
+        config_path = runtime.sandbox.find_config(root)
         try:
             config = load_config(str(config_path)) if config_path else None
         except RaceGuardError:
@@ -149,7 +143,7 @@ def register(mcp, runtime: Runtime) -> None:
 
     # -- cheap ---------------------------------------------------------
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def analyze_handler(path: str = ".") -> AnalyzeResult | ToolError:
         """CHEAP (milliseconds, no Docker): static scan for read-modify-write windows.
 
@@ -180,10 +174,10 @@ def register(mcp, runtime: Runtime) -> None:
             files_scanned=result.files_scanned,
             duration_s=result.duration_s,
             summary=summary,
-            root=str(sandbox.anchor(resolved)),
+            root=str(runtime.sandbox.anchor(resolved)),
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def check_hygiene(path: str = ".") -> HygieneResult | ToolError:
         """CHEAP (milliseconds, no Docker): idempotency, rate limiting, and
         optimistic concurrency checks, one layer up from the SQL.
@@ -198,13 +192,13 @@ def register(mcp, runtime: Runtime) -> None:
         if isinstance(resolved, ToolError):
             metrics.observe_call("check_hygiene", "refused")
             return resolved
-        findings = check([str(resolved)], root=sandbox.anchor(resolved))
+        findings = check([str(resolved)], root=runtime.sandbox.anchor(resolved))
         metrics.observe_call("check_hygiene", "ok")
         return HygieneResult(
             findings=[f.model_dump(mode="json") for f in findings], count=len(findings)
         )
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def get_finding(finding_id: str, path: str = ".") -> dict | ToolError:
         """CHEAP (milliseconds): one finding by id from a fresh scan of the project.
 
@@ -214,28 +208,28 @@ def register(mcp, runtime: Runtime) -> None:
         resolved = _sandboxed(path)
         if isinstance(resolved, ToolError):
             return resolved
-        result = _scan(sandbox.anchor(resolved))
+        result = _scan(runtime.sandbox.anchor(resolved))
         finding = next((f for f in result.findings if f.id == finding_id), None)
         metrics.observe_call("get_finding", "ok" if finding else "missing")
         if finding is None:
             return ToolError(
-                error=f"no finding with id {finding_id!r} under {sandbox.anchor(resolved)}",
+                error=f"no finding with id {finding_id!r} under {runtime.sandbox.anchor(resolved)}",
                 hint="run analyze_handler and use an id from its output",
             )
         return finding.model_dump(mode="json")
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def list_targets(config_path: str | None = None) -> TargetsResult | ToolError:
         """CHEAP (milliseconds): the targets in raceguard.yaml, with their routes
         and invariants, redacted. These ids are what verify_handler takes."""
         resolved = _sandboxed(config_path) if config_path else None
         if isinstance(resolved, ToolError):
             return resolved
-        found = resolved if resolved else sandbox.find_config()
+        found = resolved if resolved else runtime.sandbox.find_config()
         if found is None or not Path(found).is_file():
             metrics.observe_call("list_targets", "missing")
             return ToolError(
-                error=f"no raceguard.yaml found under {sandbox.root}",
+                error=f"no raceguard.yaml found under {runtime.sandbox.root}",
                 hint="run `raceguard init` to generate one from a scan",
             )
         try:
@@ -247,7 +241,7 @@ def register(mcp, runtime: Runtime) -> None:
         redacted = config.redacted()
         return TargetsResult(config_path=str(found), targets=list(redacted.get("targets", [])))
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def suggest_fix(finding_id: str, path: str = ".") -> dict | ToolError:
         """CHEAP (milliseconds): returns an unapplied unified diff plus a rationale.
 
@@ -265,7 +259,7 @@ def register(mcp, runtime: Runtime) -> None:
         if isinstance(resolved, ToolError):
             metrics.observe_call("suggest_fix", "refused")
             return resolved
-        root = sandbox.anchor(resolved)
+        root = runtime.sandbox.anchor(resolved)
         result = _scan(root)
         finding = next((f for f in result.findings if f.id == finding_id), None)
         if finding is None:
@@ -275,7 +269,7 @@ def register(mcp, runtime: Runtime) -> None:
                 hint="run analyze_handler first and use an id from its output",
             )
         invariant = None
-        config_path = sandbox.find_config(root)
+        config_path = runtime.sandbox.find_config(root)
         if config_path is not None:
             try:
                 config = load_config(str(config_path))
@@ -303,7 +297,7 @@ def register(mcp, runtime: Runtime) -> None:
         if isinstance(resolved, ToolError):
             return resolved
         try:
-            runs = sandbox.resolve(sandbox.anchor(resolved) / ".raceguard" / "runs")
+            runs = runtime.sandbox.resolve(runtime.sandbox.anchor(resolved) / ".raceguard" / "runs")
         except SandboxViolation as exc:
             return ToolError(error=str(exc))
         match = next(
@@ -333,7 +327,7 @@ def register(mcp, runtime: Runtime) -> None:
         metrics.observe_call("get_run", "ok")
         return RunResult(run_id=match.name, files=files)
 
-    @mcp.tool(annotations=READ_ONLY)
+    @tool(READ_ONLY)
     def doctor() -> DoctorResult:
         """CHEAP (seconds): can this server scan, and can it verify? Checks the
         interpreter, the scanner imports, Docker, and the project's config."""
@@ -352,9 +346,13 @@ def register(mcp, runtime: Runtime) -> None:
                 {"check": "docker", "ok": docker_reachable(), "detail": "needed by verify_handler"}
             )
         checks.append(
-            {"check": "project root", "ok": sandbox.root.is_dir(), "detail": str(sandbox.root)}
+            {
+                "check": "project root",
+                "ok": runtime.sandbox.root.is_dir(),
+                "detail": str(runtime.sandbox.root),
+            }
         )
-        config = sandbox.find_config()
+        config = runtime.sandbox.find_config()
         checks.append(
             {
                 "check": "raceguard.yaml",
@@ -366,7 +364,7 @@ def register(mcp, runtime: Runtime) -> None:
         return DoctorResult(
             checks=checks,
             ok=all(c["ok"] for c in checks),
-            project_root=str(sandbox.root),
+            project_root=str(runtime.sandbox.root),
             verify_enabled=settings.verify_enabled,
         )
 
@@ -421,11 +419,11 @@ def register(mcp, runtime: Runtime) -> None:
             metrics.observe_call("verify_handler", "refused")
             return VerifyResult(error=resolved.error, summary="refused: sandbox")
         try:
-            config_file = resolved or sandbox.find_config()
+            config_file = resolved or runtime.sandbox.find_config()
             if config_file is None:
                 metrics.observe_call("verify_handler", "error")
                 return VerifyResult(
-                    error=f"no raceguard.yaml inside {sandbox.root}",
+                    error=f"no raceguard.yaml inside {runtime.sandbox.root}",
                     summary="refused: configuration",
                 )
             config = load_config(str(config_file))

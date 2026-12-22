@@ -3,16 +3,20 @@ container behind."""
 
 from __future__ import annotations
 
+import ctypes
 import json
 import logging
+import os
 import signal
 import sys
 import time
 from typing import Any
 
 from mcp.server import MCPServer
+from mcp.server.transport_security import DEFAULT_MAX_REQUEST_BODY_SIZE
 
 from .. import __version__ as TOOL_VERSION
+from ..sync.packager import MB
 from . import http as http_surface
 from . import prompts, resources, tools
 from .auth import StaticTokenVerifier
@@ -26,6 +30,11 @@ INSTRUCTIONS = (
     "handlers. analyze_handler is free; verify_handler boots a database and is "
     "budgeted. A finding is a suspicion; a verdict with zero violations is bounded "
     "evidence, never a proof of safety. suggest_fix returns a diff and writes nothing."
+)
+HOSTED_INSTRUCTIONS = (
+    " This server cannot see your disk. Run `raceguard upload-workspace <repo_path>` or call "
+    "upload_workspace, then pass the returned workspace_id to every tool. After an edit, sync "
+    "the changed files (the same command, or update_workspace_files) before verify_patch."
 )
 
 
@@ -57,8 +66,11 @@ def configure_logging(settings: MCPSettings) -> None:
 
 def build(settings: MCPSettings) -> tuple[Any, Runtime]:
     """An MCPServer with every tool, resource, prompt and route registered."""
+    # One line per request of every burst, written while the burst is being timed.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     runtime = Runtime.from_settings(settings)
-    mcp = MCPServer("raceguard", instructions=INSTRUCTIONS, version=TOOL_VERSION)
+    instructions = INSTRUCTIONS + (HOSTED_INSTRUCTIONS if runtime.workspaces else "")
+    mcp = MCPServer("raceguard", instructions=instructions, version=TOOL_VERSION)
     tools.register(mcp, runtime)
     resources.register(mcp, runtime)
     prompts.register(mcp, runtime)
@@ -72,6 +84,8 @@ def build_http_app(settings: MCPSettings):
     from mcp.server.transport_security import TransportSecuritySettings
 
     mcp, runtime = build(settings)
+    if runtime.workspaces is not None:
+        _hide_server_secrets()
     # DNS rebinding protection compares the request's Host header against an
     # allowlist. That is worth enforcing for a loopback listener, which is the
     # case the attack targets: a malicious page resolving a name to 127.0.0.1
@@ -113,11 +127,30 @@ def build_http_app(settings: MCPSettings):
         streamable_http_path="/mcp",
         json_response=True,
         stateless_http=True,
+        # Inline files and archive_base64 arrive inside the JSON, a third larger.
+        max_request_body_size=settings.limits.max_total_bytes * 4 // 3 + MB
+        if runtime.workspaces
+        else DEFAULT_MAX_REQUEST_BODY_SIZE,
         transport_security=security,
         host=settings.host,
     )
     verifier = StaticTokenVerifier(settings.tokens)
     return http_surface.HostedApp(inner, runtime, verifier), runtime
+
+
+def _hide_server_secrets() -> None:
+    """Settings are already read, so the keys can leave the environment.
+
+    An uploaded raceguard.yaml interpolates ``${VAR}`` and list_targets echoes the
+    result; an uploaded app inherits the environment outright. Neither may see the
+    tokens that open this server. Anything else set on the server stays visible.
+    """
+    for name in ("CLOUD_API_KEY", "RACEGUARD_MCP_TOKENS"):
+        os.environ.pop(name, None)
+    if sys.platform == "linux":
+        # The kernel keeps the original block in /proc/PID/environ, readable by the
+        # same user, until the process is marked non-dumpable (PR_SET_DUMPABLE).
+        ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
 
 
 def serve(settings: MCPSettings) -> None:

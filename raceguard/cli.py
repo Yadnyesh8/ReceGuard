@@ -1166,6 +1166,35 @@ mcp_app = typer.Typer(help="The MCP server: stdio for editors, HTTP for hosting.
 app.add_typer(mcp_app, name="mcp")
 
 
+@app.command("upload-workspace")
+def upload_workspace(
+    repo_path: str = typer.Argument(".", help="Project to send."),
+    url: str = typer.Option("", "--url", envvar="CLOUD_API_URL", help="The server's address."),
+    json: bool = typer.Option(False, "--json", help="Print the full report as JSON."),
+) -> None:
+    """Send a project to a hosted RaceGuard server and print its workspace id.
+
+    The first run uploads everything that .gitignore and the secret filter let
+    through. Later runs send only what changed. The key comes from CLOUD_API_KEY.
+    """
+    from .mcp.settings import MCPSettings
+    from .sync.client import CloudClient
+
+    settings = MCPSettings.from_env()
+    client = CloudClient(url, settings.cloud_api_key, limits=settings.limits)
+    report = asyncio.run(client.sync(Path(repo_path)))
+    if json:
+        out.print(report.model_dump_json(indent=2), highlight=False, markup=False, soft_wrap=True)
+        return
+    out.print(report.workspace_id, highlight=False, markup=False)
+    console.print(
+        f"{report.action}: {len(report.sent)} sent, {len(report.deleted)} deleted, "
+        f"{report.file_count} in the workspace, expires {report.expires_at}"
+    )
+    for item in report.skipped:
+        console.print(f"  not uploaded: {item.path} ({item.reason})", markup=False)
+
+
 @mcp_app.command("serve")
 def mcp_serve(
     transport: str | None = typer.Option(None, "--transport", help="stdio | http"),
