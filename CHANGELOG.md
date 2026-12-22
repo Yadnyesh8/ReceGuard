@@ -30,6 +30,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Live verification on PostgreSQL returns `state_diff`, the rows each burst
   removed and added per table, and every result carries `timings`: `upload_ms`,
   `delta_sync_ms`, `static_ms`, `sandbox_boot_ms`, `dynamic_ms`.
+- `racebench` has a four-mode ablation runner (`benchmark/ablation_runner.py`):
+  agent alone, static findings only, bursts at 0 ms, and the full system. Agents
+  work on a blinded copy, patches are judged independently of RaceGuard, and the
+  tables are written as JSON, Markdown and LaTeX.
+- `racebench/hard`: fifteen more endpoints split over routers, services and
+  repositories, ten of them racy in ways that look handled. Run with `--suite hard`.
+- `racebench/empirical`: a study of how often a coding agent writes a race when the
+  request does not mention one, and how often RaceGuard gets it fixed.
 - `verify_patch` requires three gates. It now also bursts with the delay inside
   the new guard, compares valid requests with the unpatched code, and reports
   req/s, p50 and p95 before and after. New statuses:

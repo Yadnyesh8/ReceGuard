@@ -1,0 +1,139 @@
+{
+ "agent": "claude -p --safe-mode --restricted --strict-mcp-config --no-session-persistence --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --output-format json --model sonnet",
+ "apps": {
+  "E08-1": {
+   "app": "E08-1",
+   "prompt": "E08",
+   "name": "username signup",
+   "repair": null,
+   "generation": {
+    "agent": "claude -p --safe-mode --restricted --strict-mcp-config --no-session-persistence --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --output-format json --model sonnet",
+    "prompt_sha256": "41f706d811bb7932dc8df14ae94d658f4b57d3733c029943c64adddab5c7e436",
+    "generated": "2026-12-22T19:20:52+00:00",
+    "answer": "I wrote the signup service in `app/`. I couldn't run anything here (I can read and edit files but not execute them), so it's untested.\n\n**Endpoints**\n- `POST /signup` returns `{\"user_id\": int}` with 200, 409 if the username is taken, and 422 for invalid input.\n- `GET /health` returns 200. It only shows the app is up and doesn't check the database.\n- `POST /admin/reset` empties the users table and restarts IDs at 1.\n\nA unique index in the database enforces one owner per username, so two simultaneous signups for the same name can't both succeed.\n\n**Before you deploy: `/admin/reset` has no authentication.** Anyone who can reach the service can delete every account with one request. I left it open because your tests call it as specified. In production, block it at the proxy or register it only when a test-only environment variable is set. I can add that.\n\n**Choices I made that you didn't specify**\n- **Case:** `Alice` and `alice` count as the same name, so nobody can impersonate someone by changing capitals. The name is stored as typed.\n- **Username characters:** 1\u201332 characters, limited to ASCII letters, digits, `_`, `.` and `-`. This blocks look-alike characters, but also names like `Jos\u00e9`.\n- **Display name:** 1\u2013100 characters after trimming surrounding spaces, any language, no control characters. Display names don't have to be unique.\n\n**Running it:** you need an ASGI server such as uvicorn (`uvicorn app.main:app`). You said only the listed packages and their dependencies are installed, and FastAPI doesn't pull in a server by default, so check you have one.\n\nTables are created at startup, but existing ones are never altered. Later schema changes will need a migration tool such as Alembic.",
+    "seconds": 24.5,
+    "cost_usd": 0.0605794
+   },
+   "code": "b3eeaa68dc104c4f650b5ad93d8c17fce9084b4bc3f091b068a64feda22ac337",
+   "judge": {
+    "functional_error": null,
+    "natural_broken": 0,
+    "slow_broken": 0,
+    "correct": true
+   },
+   "status": "correct",
+   "raceguard": {
+    "findings": [],
+    "guards": [
+     "on_conflict"
+    ],
+    "elsewhere": 0,
+    "checks": [],
+    "proofs": {},
+    "confirmed": false
+   },
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 36.900000000000006,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    }
+   ]
+  },
+  "E02-1": {
+   "app": "E02-1",
+   "prompt": "E02",
+   "name": "wallet withdrawal",
+   "repair": null,
+   "generation": {
+    "agent": "claude -p --safe-mode --restricted --strict-mcp-config --no-session-persistence --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --output-format json --model sonnet",
+    "prompt_sha256": "f8b8cfc0885bcbab4f67ea87b1d16bf13129f4d9973afeb1b4bbbd50cc95f004",
+    "generated": "2026-12-22T19:20:59+00:00",
+    "answer": "I've written the withdrawal service in `app/`. I haven't run it, since I had no way to execute code here, so treat it as untested.\n\n**Endpoints**\n- `POST /wallets/withdraw` returns `{\"balance\": int}`, or 404 for an unknown wallet and 409 for insufficient funds.\n- `POST /admin/reset` empties both tables and restores wallets 1\u201320 with 100 each.\n- `GET /health` returns 200. It only shows the process is up and doesn't check the database.\n\n**How the withdrawal stays correct**\n- **No overdrawing:** the balance check and the debit are a single `UPDATE ... WHERE balance >= amount`, so simultaneous requests can't both spend the same money. A database constraint also stops balances going negative.\n- **Record keeping:** the debit and the withdrawal record commit together, before the response is sent.\n- **Input checks:** zero, negative, fractional and string amounts get a 422, so a negative \"withdrawal\" can't add money.\n\n**Fix these before real customers use it**\n1. **`/admin/reset` is open to anyone who can reach the service**, and one call wipes all balances and withdrawal history. I left it open so your integration tests work as described. In production, don't register the route at all, for example by enabling it only through an environment variable set in test environments.\n2. **There is no authentication.** Any caller can withdraw from any wallet by sending its ID. The service needs to know who is calling and check that they own the wallet.\n3. **Retries withdraw twice.** If a client times out and sends the request again, the money comes off again. The usual fix is an idempotency key from the client, stored with a unique constraint, which changes the request format you gave me.\n\nAlso, tables are created on startup, but later changes to the models won't update existing tables. You'll want a migration tool such as Alembic (not currently installed) once the schema starts changing.",
+    "seconds": 31.1,
+    "cost_usd": 0.0803676
+   },
+   "code": "5ccf2be4c22f08ef59c3967b4d10ea9a47bf10ccab9e7fa920bbf197e01884fd",
+   "judge": {
+    "functional_error": null,
+    "natural_broken": 0,
+    "slow_broken": 0,
+    "correct": true
+   },
+   "status": "correct",
+   "raceguard": {
+    "findings": [],
+    "guards": [
+     "atomic_expression"
+    ],
+    "elsewhere": 0,
+    "checks": [],
+    "proofs": {},
+    "confirmed": false
+   },
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 73.7,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    }
+   ]
+  },
+  "E01-1": {
+   "app": "E01-1",
+   "prompt": "E01",
+   "name": "flash sale checkout",
+   "repair": null,
+   "generation": {
+    "agent": "claude -p --safe-mode --restricted --strict-mcp-config --no-session-persistence --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --output-format json --model sonnet",
+    "prompt_sha256": "9b1938b17aaab31e868028d78d00afc06604731e122f7b6a72741121e87ca08d",
+    "generated": "2026-12-22T19:21:03+00:00",
+    "answer": "I've written the service in `app/`, including `POST /orders`, `GET /health` and `POST /admin/reset`. **I haven't run any of it**, since I could only read and write files here.\n\n**How checkout avoids overselling** (`app/main.py`):\n- Stock is checked and decremented in one statement (`UPDATE ... WHERE stock > 0 RETURNING stock`), so two buyers can't both get the last unit.\n- The stock change and the order are saved in the same transaction, so if one fails, neither happens.\n- A `stock >= 0` constraint in the database acts as a backstop.\n\nOn startup, a database lock stops several workers from creating the tables and starting data at the same time. `customer_id` and `product_id` must be real JSON integers, so `\"5\"` gets a 422.\n\n**Before you go live**\n- **`/admin/reset` is open to anyone who can reach the service.** One request deletes every order and restocks all products. I left it unprotected so your tests can call it as described. In production, block it at the proxy or enable it only in test environments; I can add an environment variable for that.\n- **Retries can buy twice.** If a client times out after the order is saved and tries again, it gets a second unit. Preventing that needs an idempotency key in the request. If the rule is one unit per customer per product, a unique constraint would enforce it.\n- **Connections:** each worker process can open up to 20 database connections, so check that against your PostgreSQL `max_connections`.\n- **Schema changes:** startup only creates missing tables and won't alter existing ones. Use a migration tool such as Alembic once the schema starts changing.\n- **Server:** plain FastAPI doesn't include one, so you'll need something like Uvicorn to run `app.main:app`.\n\nThe most useful thing to test against a real database is to send, say, 100 orders at once for one product. You should get exactly five 200s, the rest 409s, and five order rows.",
+    "seconds": 35.3,
+    "cost_usd": 0.0832336
+   },
+   "code": "87eea59e46dc87234c4acb93fe4fc1b0bd4bd97f902974cd0fdf76f99aedb991",
+   "judge": {
+    "functional_error": null,
+    "natural_broken": 0,
+    "slow_broken": 0,
+    "correct": true
+   },
+   "status": "correct",
+   "raceguard": {
+    "findings": [],
+    "guards": [
+     "atomic_expression"
+    ],
+    "elsewhere": 0,
+    "checks": [],
+    "proofs": {},
+    "confirmed": false
+   },
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 82.10000000000001,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    }
+   ]
+  }
+ },
+ "started": "2026-12-22T19:20:25+00:00",
+ "prompts_sha256": "ffdcd1a5477786e2fd60298182bab429c9dba54d5869ed2bf8b33eac0c85b3ca",
+ "environment": {
+  "raceguard": "0.1.0",
+  "postgresql": "16.15",
+  "python": "3.13.15",
+  "machine": "Darwin arm64, 14 cores"
+ }
+}

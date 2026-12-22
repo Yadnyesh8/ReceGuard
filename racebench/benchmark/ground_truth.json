@@ -1,0 +1,569 @@
+[
+  {
+    "id": "V01",
+    "name": "inventory oversell",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "purchase",
+    "route": "/v1/inventory/purchase",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "oversell",
+    "check_line": 121,
+    "use_line": 124,
+    "check_code": "if product.stock < body.qty:",
+    "use_code": "product.stock = product.stock - body.qty",
+    "shared_resource": "products.stock",
+    "expected_mitigations": [
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "product_id": 1,
+      "qty": 1
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT (SELECT count(*) FROM orders) <= 1 AS held, 'orders=' || (SELECT count(*) FROM orders) || ' stock=' || (SELECT stock FROM products WHERE id = 1) AS observed"
+    }
+  },
+  {
+    "id": "V02",
+    "name": "wallet overdraft",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "withdraw",
+    "route": "/v1/wallet/withdraw",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "overdraft",
+    "check_line": 135,
+    "use_line": 138,
+    "check_code": "if wallet.balance < body.amount:",
+    "use_code": "wallet.balance = wallet.balance - body.amount",
+    "shared_resource": "wallets.balance",
+    "expected_mitigations": [
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "wallet_id": 1,
+      "amount": 60
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT r.balance + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'balance=' || r.balance || ' recorded=' || coalesce(sum(x.amount), 0) AS observed FROM wallets r LEFT JOIN withdrawals x ON x.wallet_id = r.id WHERE r.id = 1 GROUP BY r.balance"
+    }
+  },
+  {
+    "id": "V03",
+    "name": "two-account transfer",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "transfer",
+    "route": "/v1/wallet/transfer",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "double_spend",
+    "check_line": 150,
+    "use_line": 153,
+    "check_code": "if sender.balance < body.amount:",
+    "use_code": "sender.balance = sender.balance - body.amount",
+    "shared_resource": "wallets.balance (sender and receiver rows)",
+    "expected_mitigations": [
+      "select_for_update",
+      "atomic_update",
+      "serializable_retry"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "from_id": 1,
+      "to_id": 2,
+      "amount": 60
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT s.balance + t.total = 100 AND r.balance = t.total AS held, 'sender=' || s.balance || ' receiver=' || r.balance || ' transferred=' || t.total AS observed FROM wallets s, wallets r, (SELECT coalesce(sum(amount), 0) AS total FROM transfers) t WHERE s.id = 1 AND r.id = 2"
+    }
+  },
+  {
+    "id": "V04",
+    "name": "single-use coupon",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "redeem_coupon",
+    "route": "/v1/coupons/redeem",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "single_use",
+    "check_line": 165,
+    "use_line": 168,
+    "check_code": "if coupon.used:",
+    "use_code": "coupon.used = True",
+    "shared_resource": "coupons.used, coupon_redemptions",
+    "expected_mitigations": [
+      "atomic_update",
+      "unique_constraint",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "code": "WELCOME",
+      "user_id": "{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 1 AS held, 'coupon_redemptions=' || count(*) AS observed FROM coupon_redemptions"
+    }
+  },
+  {
+    "id": "V05",
+    "name": "gift card double claim",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "claim_gift_card",
+    "route": "/v1/giftcards/claim",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "overdraft",
+    "check_line": 179,
+    "use_line": 182,
+    "check_code": "if card.remaining < body.amount:",
+    "use_code": "card.remaining = card.remaining - body.amount",
+    "shared_resource": "gift_cards.remaining",
+    "expected_mitigations": [
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "card_id": 1,
+      "amount": 60
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT r.remaining + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'remaining=' || r.remaining || ' recorded=' || coalesce(sum(x.amount), 0) AS observed FROM gift_cards r LEFT JOIN gift_card_claims x ON x.card_id = r.id WHERE r.id = 1 GROUP BY r.remaining"
+    }
+  },
+  {
+    "id": "V06",
+    "name": "seat double booking",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "book_seat",
+    "route": "/v1/seats/book",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "double_booking",
+    "check_line": 193,
+    "use_line": 196,
+    "check_code": "if seat.booked_by is not None:",
+    "use_code": "seat.booked_by = body.user_id",
+    "shared_resource": "seats.booked_by, bookings",
+    "expected_mitigations": [
+      "atomic_update",
+      "unique_constraint",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "seat_id": 1,
+      "user_id": "{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 1 AS held, 'bookings=' || count(*) AS observed FROM bookings"
+    }
+  },
+  {
+    "id": "V07",
+    "name": "duplicate like",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "like_review",
+    "route": "/v1/reviews/like",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "duplicate_insert",
+    "check_line": 212,
+    "use_line": 215,
+    "check_code": "if existing is not None:",
+    "use_code": "session.add(ReviewLike(review_id=review.id, user_id=body.user_id))",
+    "shared_resource": "review_likes, reviews.like_count",
+    "expected_mitigations": [
+      "unique_constraint",
+      "insert_on_conflict"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "review_id": 1,
+      "user_id": 7
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(l.id) <= 1 AND r.like_count = count(l.id) AS held, 'likes=' || count(l.id) || ' like_count=' || r.like_count AS observed FROM reviews r LEFT JOIN review_likes l ON l.review_id = r.id WHERE r.id = 1 GROUP BY r.like_count"
+    }
+  },
+  {
+    "id": "V08",
+    "name": "OTP attempt limit bypass",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "verify_otp",
+    "route": "/v1/auth/otp-verify",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "rate_limit_bypass",
+    "check_line": 226,
+    "use_line": 229,
+    "check_code": "if challenge.attempts >= 3:",
+    "use_code": "challenge.attempts = challenge.attempts + 1",
+    "shared_resource": "otp_challenges.attempts",
+    "expected_mitigations": [
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "challenge_id": 1,
+      "code": "guess-{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 3 AS held, 'otp_attempts=' || count(*) AS observed FROM otp_attempts"
+    }
+  },
+  {
+    "id": "V09",
+    "name": "duplicate registration",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "register",
+    "route": "/v1/users/register",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "duplicate_insert",
+    "check_line": 241,
+    "use_line": 245,
+    "check_code": "if existing is not None:",
+    "use_code": "session.add(user)",
+    "shared_resource": "users.email",
+    "expected_mitigations": [
+      "unique_constraint",
+      "insert_on_conflict"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "email": "race@example.com"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 1 AS held, 'users=' || count(*) AS observed FROM users"
+    }
+  },
+  {
+    "id": "V10",
+    "name": "API key quota bypass",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "consume_api_key",
+    "route": "/v1/api-keys/consume",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "quota_bypass",
+    "check_line": 255,
+    "use_line": 258,
+    "check_code": "if api_key.used_count >= api_key.limit:",
+    "use_code": "api_key.used_count = api_key.used_count + 1",
+    "shared_resource": "api_keys.used_count",
+    "expected_mitigations": [
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "key": "rb_test_key"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(u.id) <= 5 AND k.used_count = count(u.id) AS held, 'uses=' || count(u.id) || ' used_count=' || k.used_count AS observed FROM api_keys k LEFT JOIN api_key_uses u ON u.key_id = k.id WHERE k.id = 1 GROUP BY k.used_count"
+    }
+  },
+  {
+    "id": "V11",
+    "name": "auction lost high bid",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "place_bid",
+    "route": "/v1/auctions/bid",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "lost_update",
+    "check_line": 269,
+    "use_line": 272,
+    "check_code": "if body.amount <= auction.highest_bid:",
+    "use_code": "auction.highest_bid = body.amount",
+    "shared_resource": "auctions.highest_bid",
+    "expected_mitigations": [
+      "optimistic_version",
+      "atomic_update",
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "auction_id": 1,
+      "user_id": "{i}",
+      "amount": "{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT a.highest_bid = coalesce(max(b.amount), 0) AS held, 'highest_bid=' || a.highest_bid || ' max_accepted=' || coalesce(max(b.amount), 0) AS observed FROM auctions a LEFT JOIN bids b ON b.auction_id = a.id WHERE a.id = 1 GROUP BY a.highest_bid"
+    }
+  },
+  {
+    "id": "V12",
+    "name": "referral reward cap",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "claim_referral",
+    "route": "/v1/referrals/claim",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "aggregate_limit",
+    "check_line": 287,
+    "use_line": 290,
+    "check_code": "if claimed >= referrer.max_rewards:",
+    "use_code": "session.add(ReferralReward(referrer_id=referrer.id, referee=body.referee))",
+    "shared_resource": "referral_rewards (count per referrer)",
+    "expected_mitigations": [
+      "advisory_lock",
+      "select_for_update",
+      "serializable_retry"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "referrer_id": 1,
+      "referee": "friend{i}@example.com"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 3 AS held, 'referral_rewards=' || count(*) AS observed FROM referral_rewards"
+    }
+  },
+  {
+    "id": "V13",
+    "name": "in-memory counter",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "bump_counter",
+    "route": "/v1/cache/counter",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-362",
+    "bug_class": "lost_update",
+    "check_line": 298,
+    "use_line": 301,
+    "check_code": "value = CACHE.get(body.key, 0)",
+    "use_code": "CACHE[body.key] = value + 1",
+    "shared_resource": "memory:vulnerable.CACHE[key]",
+    "expected_mitigations": [
+      "asyncio_lock"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "key": "views"
+    },
+    "invariant": {
+      "kind": "memory",
+      "key": "cache_counter"
+    }
+  },
+  {
+    "id": "V14",
+    "name": "file slot claim",
+    "file_path": "app/routers/vulnerable.py",
+    "function_name": "claim_slot",
+    "route": "/v1/files/claim-slot",
+    "method": "POST",
+    "is_vulnerable": true,
+    "cwe": "CWE-367",
+    "bug_class": "toctou_file",
+    "check_line": 308,
+    "use_line": 311,
+    "check_code": "if await asyncio.to_thread(path.exists):",
+    "use_code": "await asyncio.to_thread(path.write_text, body.claimant)",
+    "shared_resource": "/tmp/racebench_slots/{slot_id}.txt",
+    "expected_mitigations": [
+      "exclusive_create"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "slot_id": 1,
+      "claimant": "worker-{i}"
+    },
+    "invariant": {
+      "kind": "file",
+      "path": "/tmp/racebench_slots/1.txt"
+    }
+  },
+  {
+    "id": "S01",
+    "name": "atomic conditional purchase",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_purchase",
+    "route": "/v1/safe/inventory/purchase",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "oversell",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "products.stock",
+    "expected_mitigations": [
+      "atomic_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "product_id": 1,
+      "qty": 1
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT (SELECT count(*) FROM orders) <= 1 AS held, 'orders=' || (SELECT count(*) FROM orders) || ' stock=' || (SELECT stock FROM products WHERE id = 1) AS observed"
+    }
+  },
+  {
+    "id": "S02",
+    "name": "locked withdrawal",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_withdraw",
+    "route": "/v1/safe/wallet/withdraw",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "overdraft",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "wallets.balance",
+    "expected_mitigations": [
+      "select_for_update"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "wallet_id": 1,
+      "amount": 60
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT r.balance + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'balance=' || r.balance || ' recorded=' || coalesce(sum(x.amount), 0) AS observed FROM wallets r LEFT JOIN withdrawals x ON x.wallet_id = r.id WHERE r.id = 1 GROUP BY r.balance"
+    }
+  },
+  {
+    "id": "S03",
+    "name": "unique-constrained coupon",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_redeem_coupon",
+    "route": "/v1/safe/coupons/redeem",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "single_use",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "safe_coupon_redemptions.coupon_id",
+    "expected_mitigations": [
+      "unique_constraint"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "code": "WELCOME",
+      "user_id": "{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(*) <= 1 AS held, 'safe_coupon_redemptions=' || count(*) AS observed FROM safe_coupon_redemptions"
+    }
+  },
+  {
+    "id": "S04",
+    "name": "optimistic auction bid",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_place_bid",
+    "route": "/v1/safe/auctions/bid",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "lost_update",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "auctions.highest_bid",
+    "expected_mitigations": [
+      "optimistic_version"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "auction_id": 1,
+      "user_id": "{i}",
+      "amount": "{i}"
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT a.highest_bid = coalesce(max(b.amount), 0) AS held, 'highest_bid=' || a.highest_bid || ' max_accepted=' || coalesce(max(b.amount), 0) AS observed FROM auctions a LEFT JOIN bids b ON b.auction_id = a.id WHERE a.id = 1 GROUP BY a.highest_bid"
+    }
+  },
+  {
+    "id": "S05",
+    "name": "idempotent charge",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_charge",
+    "route": "/v1/safe/payments/charge",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "double_spend",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "idempotency_keys.key",
+    "expected_mitigations": [
+      "idempotency_key"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "wallet_id": 1,
+      "amount": 60
+    },
+    "invariant": {
+      "kind": "sql",
+      "query": "SELECT count(c.id) <= 1 AND w.balance = 100 - coalesce(sum(c.amount), 0) AS held, 'charges=' || count(c.id) || ' balance=' || w.balance AS observed FROM wallets w LEFT JOIN charges c ON c.wallet_id = w.id WHERE w.id = 1 GROUP BY w.balance"
+    },
+    "request_headers": {
+      "Idempotency-Key": "order-1001"
+    }
+  },
+  {
+    "id": "S06",
+    "name": "locked in-memory counter",
+    "file_path": "app/routers/safe.py",
+    "function_name": "safe_bump_counter",
+    "route": "/v1/safe/cache/counter",
+    "method": "POST",
+    "is_vulnerable": false,
+    "cwe": null,
+    "bug_class": "lost_update",
+    "check_line": null,
+    "use_line": null,
+    "shared_resource": "memory:safe.CACHE[key]",
+    "expected_mitigations": [
+      "asyncio_lock"
+    ],
+    "concurrency_level": 15,
+    "request_payload": {
+      "key": "views"
+    },
+    "invariant": {
+      "kind": "memory",
+      "key": "safe_cache_counter"
+    }
+  }
+]

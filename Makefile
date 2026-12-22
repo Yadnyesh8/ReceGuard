@@ -5,7 +5,7 @@ PY ?= .venv/bin/python
 UV ?= uv
 
 .DEFAULT_GOAL := help
-.PHONY: help setup demo lint format types test test-fast test-docker gates check build image clean
+.PHONY: help setup demo bench lint format types test test-fast test-docker gates check build image clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -40,6 +40,9 @@ test: ## Everything
 
 gates: ## The scanner quality gates from section 17.2
 	$(PY) tests/eval_corpus.py
+
+bench: ## Detect, prove, fix and prove again on every example target (Docker, ~40 min)
+	$(PY) bench/run.py
 
 check: lint types test gates ## Everything CI runs
 

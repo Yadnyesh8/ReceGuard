@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "racebench"
+version = "0.1.0"
+description = "Real concurrency benchmark for race-condition detection and patching tools."
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.111",
+  "uvicorn[standard]>=0.30",
+  "sqlalchemy[asyncio]>=2.0.30",
+  "asyncpg>=0.29",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.2", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+racebench-run = "benchmark.runner:main"
+racebench-eval = "benchmark.evaluator:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app", "benchmark", "empirical"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["database: needs the compose database, or the app running on it"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

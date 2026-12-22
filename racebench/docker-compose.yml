@@ -1,0 +1,14 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: racebench
+      POSTGRES_PASSWORD: racebench
+      POSTGRES_DB: racebench
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U racebench -d racebench"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

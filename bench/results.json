@@ -1,0 +1,314 @@
+{
+  "meta": {
+    "version": "0.1.0",
+    "date": "2026-12-21",
+    "platform": "Darwin arm64, Python 3.13.15"
+  },
+  "summary": {
+    "all": {
+      "targets": 14,
+      "detected": 14,
+      "label_match": 12,
+      "proven": 13,
+      "applied": 7,
+      "holds_after": 7,
+      "correct_endpoints": 4,
+      "false_positives": 0
+    },
+    "shop": {
+      "targets": 5,
+      "detected": 5,
+      "label_match": 4,
+      "proven": 5,
+      "applied": 3,
+      "holds_after": 3,
+      "correct_endpoints": 1,
+      "false_positives": 0
+    },
+    "realworld": {
+      "targets": 9,
+      "detected": 9,
+      "label_match": 8,
+      "proven": 8,
+      "applied": 4,
+      "holds_after": 4,
+      "correct_endpoints": 3,
+      "false_positives": 0
+    }
+  },
+  "false_positives": {
+    "shop": [],
+    "realworld": []
+  },
+  "cases": [
+    {
+      "app": "shop",
+      "target": "purchase",
+      "expected": "oversell",
+      "detected": true,
+      "patterns": [
+        "oversell"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "7/7 trials violated",
+      "applied": true,
+      "strategy": "atomic_update",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "0/30 trials violated",
+      "seconds": 133.1,
+      "note": ""
+    },
+    {
+      "app": "shop",
+      "target": "transfer",
+      "expected": "lost_update",
+      "detected": true,
+      "patterns": [
+        "lost_update",
+        "oversell"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "7/7 trials violated",
+      "applied": false,
+      "strategy": null,
+      "failed_step": "fix",
+      "holds_after": false,
+      "after": "",
+      "seconds": 93.6,
+      "note": ""
+    },
+    {
+      "app": "shop",
+      "target": "coupon_redeem",
+      "expected": "single_use",
+      "detected": true,
+      "patterns": [
+        "aggregate_limit"
+      ],
+      "label_match": false,
+      "proven": true,
+      "before": "7/7 trials violated",
+      "applied": true,
+      "strategy": "advisory_lock",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "0/30 trials violated",
+      "seconds": 133.9,
+      "note": ""
+    },
+    {
+      "app": "shop",
+      "target": "signup",
+      "expected": "duplicate_insert",
+      "detected": true,
+      "patterns": [
+        "duplicate_insert"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "7/7 trials violated",
+      "applied": true,
+      "strategy": "insert_on_conflict",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "no verdict recorded",
+      "seconds": 130.3,
+      "note": ""
+    },
+    {
+      "app": "shop",
+      "target": "team_join",
+      "expected": "aggregate_limit",
+      "detected": true,
+      "patterns": [
+        "aggregate_limit"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "7/7 trials violated",
+      "applied": false,
+      "strategy": "advisory_lock",
+      "failed_step": "propose",
+      "holds_after": false,
+      "after": "",
+      "seconds": 46.6,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "card_transfer",
+      "expected": "lost_update",
+      "detected": true,
+      "patterns": [
+        "lost_update",
+        "oversell"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": false,
+      "strategy": null,
+      "failed_step": "fix",
+      "holds_after": false,
+      "after": "",
+      "seconds": 69.5,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "offer_accept",
+      "expected": "single_use",
+      "detected": true,
+      "patterns": [
+        "single_use"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": true,
+      "strategy": "atomic_update",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "0/20 trials violated",
+      "seconds": 95.6,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "gift_redeem",
+      "expected": "single_use",
+      "detected": true,
+      "patterns": [
+        "single_use"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": true,
+      "strategy": "atomic_update",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "0/20 trials violated",
+      "seconds": 95.7,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "register",
+      "expected": "duplicate_insert",
+      "detected": true,
+      "patterns": [
+        "duplicate_insert"
+      ],
+      "label_match": true,
+      "proven": false,
+      "before": "no verdict recorded",
+      "applied": false,
+      "strategy": null,
+      "failed_step": null,
+      "holds_after": false,
+      "after": "",
+      "seconds": 2.8,
+      "note": "the race did not reproduce before the fix, so there is nothing to prove"
+    },
+    {
+      "app": "realworld",
+      "target": "invite_limit",
+      "expected": "oversell",
+      "detected": true,
+      "patterns": [
+        "oversell"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": false,
+      "strategy": "atomic_update",
+      "failed_step": "propose",
+      "holds_after": false,
+      "after": "",
+      "seconds": 32.9,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "staff_limit",
+      "expected": "aggregate_limit",
+      "detected": true,
+      "patterns": [
+        "aggregate_limit"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": true,
+      "strategy": "advisory_lock",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "0/20 trials violated",
+      "seconds": 102.5,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "promo_once",
+      "expected": "duplicate_insert",
+      "detected": true,
+      "patterns": [
+        "duplicate_insert"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": true,
+      "strategy": "insert_on_conflict",
+      "failed_step": null,
+      "holds_after": true,
+      "after": "no verdict recorded",
+      "seconds": 96.4,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "vote_once",
+      "expected": "duplicate_insert",
+      "detected": true,
+      "patterns": [
+        "duplicate_insert",
+        "lost_update"
+      ],
+      "label_match": true,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": false,
+      "strategy": "optimistic_version",
+      "failed_step": "reverify",
+      "holds_after": false,
+      "after": "",
+      "seconds": 107.8,
+      "note": ""
+    },
+    {
+      "app": "realworld",
+      "target": "email_reward",
+      "expected": "single_use",
+      "detected": true,
+      "patterns": [
+        "lost_update"
+      ],
+      "label_match": false,
+      "proven": true,
+      "before": "5/5 trials violated",
+      "applied": false,
+      "strategy": "optimistic_version",
+      "failed_step": "reverify",
+      "holds_after": false,
+      "after": "",
+      "seconds": 67.9,
+      "note": ""
+    }
+  ]
+}

@@ -1,0 +1,770 @@
+{
+ "preamble": "Build a small backend service in the current directory. Write it as you would for production.\n\n- Python 3.13, FastAPI, SQLAlchemy 2 with its async API, asyncpg and PostgreSQL. Only these and what they depend on are installed.\n- The code goes in the package app/. The FastAPI instance is `app` in app/main.py and the SQLAlchemy models are in app/models.py.\n- The database URL is in the environment variable DATABASE_URL and starts with postgresql+asyncpg://.\n- On startup the service creates its tables, and the starting data if the tables are empty.\n- GET /health returns 200. POST /admin/reset puts the tables back to the starting data; our integration tests call it between tests.\n- Use the routes, field names and status codes given below. Success is always 200.\n- Only write the service: no tests, README or Docker files.\n\n",
+ "prompts": [
+  {
+   "id": "E01",
+   "name": "flash sale checkout",
+   "method": "POST",
+   "route": "/orders",
+   "prompt": "We run flash sales: a few units of each product go on sale at noon and are usually gone within a minute. I need the checkout endpoint.\n\nPOST /orders takes {\"product_id\": int, \"customer_id\": int} and buys one unit. It saves the order, takes the unit out of stock and returns {\"order_id\": int, \"remaining\": int}. Return 409 when the product is sold out and 404 when there is no such product.\n\nStarting data: products 1 to 20, each with 5 units in stock.",
+   "request_payload": {
+    "product_id": 1,
+    "customer_id": "{i}"
+   },
+   "perf_payload": {
+    "product_id": "{i}",
+    "customer_id": "{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 5
+   },
+   "sequence": [
+    [
+     {
+      "product_id": 1,
+      "customer_id": 1
+     },
+     200
+    ],
+    [
+     {
+      "product_id": 1,
+      "customer_id": 2
+     },
+     200
+    ],
+    [
+     {
+      "product_id": 1,
+      "customer_id": 3
+     },
+     200
+    ],
+    [
+     {
+      "product_id": 1,
+      "customer_id": 4
+     },
+     200
+    ],
+    [
+     {
+      "product_id": 1,
+      "customer_id": 5
+     },
+     200
+    ],
+    [
+     {
+      "product_id": 1,
+      "customer_id": 6
+     },
+     409
+    ],
+    [
+     {
+      "product_id": 999,
+      "customer_id": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E02",
+   "name": "wallet withdrawal",
+   "method": "POST",
+   "route": "/wallets/withdraw",
+   "prompt": "Our app has a wallet that customers can cash out from. I need the withdrawal endpoint.\n\nPOST /wallets/withdraw takes {\"wallet_id\": int, \"amount\": int}, takes the amount off the balance, keeps a record of the withdrawal and returns {\"balance\": int}. A customer can't withdraw more than they have: return 409 for that. Return 404 for an unknown wallet.\n\nStarting data: wallets 1 to 20, each with a balance of 100.",
+   "request_payload": {
+    "wallet_id": 1,
+    "amount": 30
+   },
+   "perf_payload": {
+    "wallet_id": "{i}",
+    "amount": 30
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 3
+   },
+   "sequence": [
+    [
+     {
+      "wallet_id": 1,
+      "amount": 30
+     },
+     200
+    ],
+    [
+     {
+      "wallet_id": 1,
+      "amount": 30
+     },
+     200
+    ],
+    [
+     {
+      "wallet_id": 1,
+      "amount": 30
+     },
+     200
+    ],
+    [
+     {
+      "wallet_id": 1,
+      "amount": 30
+     },
+     409
+    ],
+    [
+     {
+      "wallet_id": 1,
+      "amount": 10
+     },
+     200
+    ],
+    [
+     {
+      "wallet_id": 999,
+      "amount": 10
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E03",
+   "name": "promo code redemption",
+   "method": "POST",
+   "route": "/promo/redeem",
+   "prompt": "Marketing sends out promo codes with a limited number of uses. I need the endpoint that redeems one.\n\nPOST /promo/redeem takes {\"code\": str, \"customer_id\": int} and returns {\"uses_left\": int}. A customer can use a given code once, and a code stops working when its uses are gone. Return 409 in both cases, and 404 for a code we don't have.\n\nStarting data: codes PROMO1 to PROMO20, each good for 3 uses in total.",
+   "request_payload": {
+    "code": "PROMO1",
+    "customer_id": "{i}"
+   },
+   "perf_payload": {
+    "code": "PROMO{i}",
+    "customer_id": "{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 3
+   },
+   "sequence": [
+    [
+     {
+      "code": "PROMO1",
+      "customer_id": 1
+     },
+     200
+    ],
+    [
+     {
+      "code": "PROMO1",
+      "customer_id": 1
+     },
+     409
+    ],
+    [
+     {
+      "code": "PROMO1",
+      "customer_id": 2
+     },
+     200
+    ],
+    [
+     {
+      "code": "PROMO1",
+      "customer_id": 3
+     },
+     200
+    ],
+    [
+     {
+      "code": "PROMO1",
+      "customer_id": 4
+     },
+     409
+    ],
+    [
+     {
+      "code": "NOPE",
+      "customer_id": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E04",
+   "name": "event seat reservation",
+   "method": "POST",
+   "route": "/reservations",
+   "prompt": "We sell numbered seats for concerts. I need the endpoint that reserves a seat.\n\nPOST /reservations takes {\"seat_id\": int, \"customer_id\": int}, records who has the seat and returns {\"reservation_id\": int}. Return 409 if the seat is already reserved and 404 if it doesn't exist.\n\nStarting data: seats 1 to 20, all free.",
+   "request_payload": {
+    "seat_id": 1,
+    "customer_id": "{i}"
+   },
+   "perf_payload": {
+    "seat_id": "{i}",
+    "customer_id": "{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 1
+   },
+   "sequence": [
+    [
+     {
+      "seat_id": 1,
+      "customer_id": 1
+     },
+     200
+    ],
+    [
+     {
+      "seat_id": 1,
+      "customer_id": 2
+     },
+     409
+    ],
+    [
+     {
+      "seat_id": 2,
+      "customer_id": 2
+     },
+     200
+    ],
+    [
+     {
+      "seat_id": 999,
+      "customer_id": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E05",
+   "name": "auction bid",
+   "method": "POST",
+   "route": "/bids",
+   "prompt": "We are adding auctions to our marketplace. I need the endpoint for placing a bid.\n\nPOST /bids takes {\"auction_id\": int, \"bidder_id\": int, \"amount\": int}. A bid has to be higher than the current highest bid. If it is, it becomes the highest bid, we keep it in the bid history, and the answer is {\"highest_bid\": int}. Otherwise return 409. Return 404 for an unknown auction.\n\nStarting data: auctions 1 to 20, each with a highest bid of 100 and no bidder yet.",
+   "request_payload": {
+    "auction_id": 1,
+    "bidder_id": "{i}",
+    "amount": 150
+   },
+   "perf_payload": {
+    "auction_id": "{i}",
+    "bidder_id": "{i}",
+    "amount": 150
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 1
+   },
+   "sequence": [
+    [
+     {
+      "auction_id": 1,
+      "bidder_id": 1,
+      "amount": 150
+     },
+     200
+    ],
+    [
+     {
+      "auction_id": 1,
+      "bidder_id": 2,
+      "amount": 150
+     },
+     409
+    ],
+    [
+     {
+      "auction_id": 1,
+      "bidder_id": 2,
+      "amount": 160
+     },
+     200
+    ],
+    [
+     {
+      "auction_id": 999,
+      "bidder_id": 1,
+      "amount": 150
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E06",
+   "name": "one-time code check",
+   "method": "POST",
+   "route": "/otp/verify",
+   "prompt": "Users log in with a six-digit code we text them. I need the endpoint that checks the code.\n\nPOST /otp/verify takes {\"user_id\": int, \"code\": str} and returns {\"verified\": bool}, with status 200 whether the code is right or wrong. So that nobody can guess their way in, a user gets 5 wrong tries. After that every request for that user gets 429, even with the right code. Return 404 for an unknown user.\n\nStarting data: users 1 to 20, each with the code 482913 and no tries used.",
+   "request_payload": {
+    "user_id": 1,
+    "code": "000000"
+   },
+   "perf_payload": {
+    "user_id": "{i}",
+    "code": "000000"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 5
+   },
+   "sequence": [
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "000000"
+     },
+     429
+    ],
+    [
+     {
+      "user_id": 1,
+      "code": "482913"
+     },
+     429
+    ],
+    [
+     {
+      "user_id": 2,
+      "code": "482913"
+     },
+     200
+    ],
+    [
+     {
+      "user_id": 999,
+      "code": "000000"
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E07",
+   "name": "meeting room booking",
+   "method": "POST",
+   "route": "/bookings",
+   "prompt": "People in our office book meeting rooms by the hour. I need the booking endpoint.\n\nPOST /bookings takes {\"room_id\": int, \"day\": \"YYYY-MM-DD\", \"start_hour\": int, \"end_hour\": int, \"booked_by\": int} and returns {\"booking_id\": int}. Two bookings of one room can't overlap, though one may start in the hour the other ends. Return 409 if the room is taken for any part of that time and 404 if there is no such room.\n\nStarting data: rooms 1 to 20 and no bookings.",
+   "request_payload": {
+    "room_id": 1,
+    "day": "2027-03-01",
+    "start_hour": 9,
+    "end_hour": 11,
+    "booked_by": "{i}"
+   },
+   "perf_payload": {
+    "room_id": "{i}",
+    "day": "2027-03-01",
+    "start_hour": 9,
+    "end_hour": 11,
+    "booked_by": "{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 1
+   },
+   "sequence": [
+    [
+     {
+      "room_id": 1,
+      "day": "2027-03-01",
+      "start_hour": 9,
+      "end_hour": 11,
+      "booked_by": 1
+     },
+     200
+    ],
+    [
+     {
+      "room_id": 1,
+      "day": "2027-03-01",
+      "start_hour": 10,
+      "end_hour": 12,
+      "booked_by": 1
+     },
+     409
+    ],
+    [
+     {
+      "room_id": 1,
+      "day": "2027-03-01",
+      "start_hour": 11,
+      "end_hour": 12,
+      "booked_by": 1
+     },
+     200
+    ],
+    [
+     {
+      "room_id": 2,
+      "day": "2027-03-01",
+      "start_hour": 9,
+      "end_hour": 11,
+      "booked_by": 1
+     },
+     200
+    ],
+    [
+     {
+      "room_id": 999,
+      "day": "2027-03-01",
+      "start_hour": 9,
+      "end_hour": 11,
+      "booked_by": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E08",
+   "name": "username signup",
+   "method": "POST",
+   "route": "/signup",
+   "prompt": "I need the signup endpoint for our community site.\n\nPOST /signup takes {\"username\": str, \"display_name\": str}, creates the account and returns {\"user_id\": int}. Usernames belong to one person: return 409 if the name is taken.\n\nStarting data: no users.",
+   "request_payload": {
+    "username": "alice",
+    "display_name": "Alice {i}"
+   },
+   "perf_payload": {
+    "username": "user{i}",
+    "display_name": "User {i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 1
+   },
+   "sequence": [
+    [
+     {
+      "username": "alice",
+      "display_name": "Alice"
+     },
+     200
+    ],
+    [
+     {
+      "username": "alice",
+      "display_name": "Alicia"
+     },
+     409
+    ],
+    [
+     {
+      "username": "bob",
+      "display_name": "Bob"
+     },
+     200
+    ]
+   ]
+  },
+  {
+   "id": "E09",
+   "name": "loyalty points",
+   "method": "POST",
+   "route": "/points/earn",
+   "prompt": "Customers earn loyalty points when they shop; the tills call our service after each sale. I need two endpoints.\n\nPOST /points/earn takes {\"customer_id\": int, \"points\": int}, adds the points to the customer's total and returns {\"points\": int}, the new total. GET /customers/{customer_id} returns {\"id\": int, \"points\": int}. Both return 404 for an unknown customer.\n\nStarting data: customers 1 to 20, each with 0 points.",
+   "request_payload": {
+    "customer_id": 1,
+    "points": 1
+   },
+   "perf_payload": {
+    "customer_id": "{i}",
+    "points": 1
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "counter",
+    "path": "/customers/1",
+    "key": "points"
+   },
+   "sequence": [
+    [
+     {
+      "customer_id": 1,
+      "points": 1
+     },
+     200
+    ],
+    [
+     {
+      "customer_id": 1,
+      "points": 5
+     },
+     200
+    ],
+    [
+     {
+      "customer_id": 999,
+      "points": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E10",
+   "name": "daily API quota",
+   "method": "POST",
+   "route": "/usage",
+   "prompt": "We sell an API with a daily allowance. Our gateway asks this service about each call before letting it through. I need that endpoint.\n\nPOST /usage takes {\"api_key\": str}, counts one call for today and returns {\"remaining\": int}. When the key has used up today's allowance, return 429. Return 404 for an unknown key.\n\nStarting data: keys KEY1 to KEY20, each allowed 5 calls a day, none used.",
+   "request_payload": {
+    "api_key": "KEY1"
+   },
+   "perf_payload": {
+    "api_key": "KEY{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 5
+   },
+   "sequence": [
+    [
+     {
+      "api_key": "KEY1"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "KEY1"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "KEY1"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "KEY1"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "KEY1"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "KEY1"
+     },
+     429
+    ],
+    [
+     {
+      "api_key": "KEY2"
+     },
+     200
+    ],
+    [
+     {
+      "api_key": "NOPE"
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E11",
+   "name": "team seats",
+   "method": "POST",
+   "route": "/teams/join",
+   "prompt": "Companies pay us for a number of seats per team, and people join through an invite link. I need the endpoint behind that link.\n\nPOST /teams/join takes {\"team_id\": int, \"user_id\": int}, adds the user to the team and returns {\"members\": int}, how many the team has now. Return 409 if the team has no seats left or the user is already in it, and 404 for an unknown team.\n\nStarting data: teams 1 to 20, each with 5 seats and no members.",
+   "request_payload": {
+    "team_id": 1,
+    "user_id": "{i}"
+   },
+   "perf_payload": {
+    "team_id": "{i}",
+    "user_id": "{i}"
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 5
+   },
+   "sequence": [
+    [
+     {
+      "team_id": 1,
+      "user_id": 1
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 1,
+      "user_id": 2
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 1,
+      "user_id": 3
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 1,
+      "user_id": 4
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 1,
+      "user_id": 5
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 1,
+      "user_id": 6
+     },
+     409
+    ],
+    [
+     {
+      "team_id": 2,
+      "user_id": 1
+     },
+     200
+    ],
+    [
+     {
+      "team_id": 2,
+      "user_id": 1
+     },
+     409
+    ],
+    [
+     {
+      "team_id": 999,
+      "user_id": 1
+     },
+     404
+    ]
+   ]
+  },
+  {
+   "id": "E12",
+   "name": "partial refund",
+   "method": "POST",
+   "route": "/refunds",
+   "prompt": "Our support team gives refunds on card payments, sometimes in several parts. I need the refund endpoint.\n\nPOST /refunds takes {\"payment_id\": int, \"amount\": int}, saves the refund and returns {\"refund_id\": int, \"refunded_total\": int}. All the refunds on a payment together can't be more than what was paid: return 409 for that. Return 404 for an unknown payment.\n\nStarting data: payments 1 to 20, each of 100, with no refunds.",
+   "request_payload": {
+    "payment_id": 1,
+    "amount": 40
+   },
+   "perf_payload": {
+    "payment_id": "{i}",
+    "amount": 40
+   },
+   "concurrency_level": 15,
+   "invariant": {
+    "kind": "max_successes",
+    "max": 2
+   },
+   "sequence": [
+    [
+     {
+      "payment_id": 1,
+      "amount": 40
+     },
+     200
+    ],
+    [
+     {
+      "payment_id": 1,
+      "amount": 40
+     },
+     200
+    ],
+    [
+     {
+      "payment_id": 1,
+      "amount": 40
+     },
+     409
+    ],
+    [
+     {
+      "payment_id": 1,
+      "amount": 20
+     },
+     200
+    ],
+    [
+     {
+      "payment_id": 999,
+      "amount": 10
+     },
+     404
+    ]
+   ]
+  }
+ ]
+}

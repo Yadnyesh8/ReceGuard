@@ -1,0 +1,130 @@
+{
+  "started": "2026-12-22T19:21:38+00:00",
+  "agent": "claude -p --safe-mode --restricted --strict-mcp-config --no-session-persistence --tools Read,Edit,Write,Glob,Grep --permission-mode acceptEdits --output-format json --model haiku",
+  "environment": {
+    "raceguard": "0.1.0",
+    "postgresql": "16.15",
+    "python": "3.13.15",
+    "machine": "Darwin arm64, 14 cores"
+  },
+  "prompts_sha256": "ffdcd1a5477786e2fd60298182bab429c9dba54d5869ed2bf8b33eac0c85b3ca",
+  "apps": 3,
+  "unusable": {},
+  "baseline_vulnerability_rate": {
+    "raceguard_confirmed": {
+      "count": 0,
+      "of": 3,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    "independent_judge": {
+      "count": 0,
+      "of": 3,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    },
+    "independent_judge_natural_speed": {
+      "count": 0,
+      "of": 3,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.5615
+      ]
+    }
+  },
+  "raceguard_against_the_judge": {
+    "agreed_racy": [],
+    "agreed_correct": [
+      "E01-1",
+      "E02-1",
+      "E08-1"
+    ],
+    "missed": [],
+    "wrongly_confirmed": [],
+    "static_only_false_alarms": []
+  },
+  "self_healing": {
+    "verified": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "ci95": null
+    },
+    "first_try": {
+      "count": 0,
+      "of": 0,
+      "rate": null,
+      "ci95": null
+    },
+    "accepted_but_wrong": [],
+    "correct_but_refused": []
+  },
+  "patch_quality": {},
+  "guards_written_unprompted": {
+    "atomic_expression": 1,
+    "with_for_update": 1,
+    "unique_constraint": 1
+  },
+  "agent_calls": 3,
+  "cost_usd": 0.02,
+  "per_app": [
+    {
+      "app": "E01-1",
+      "name": "flash sale checkout",
+      "status": "correct",
+      "judge": {
+        "functional_error": null,
+        "natural_broken": 0,
+        "slow_broken": 0,
+        "correct": true
+      },
+      "static_findings": 0,
+      "confirmed": false,
+      "attempts": null,
+      "accepted": null,
+      "healed": null,
+      "patch": null
+    },
+    {
+      "app": "E02-1",
+      "name": "wallet withdrawal",
+      "status": "correct",
+      "judge": {
+        "functional_error": null,
+        "natural_broken": 0,
+        "slow_broken": 0,
+        "correct": true
+      },
+      "static_findings": 0,
+      "confirmed": false,
+      "attempts": null,
+      "accepted": null,
+      "healed": null,
+      "patch": null
+    },
+    {
+      "app": "E08-1",
+      "name": "username signup",
+      "status": "correct",
+      "judge": {
+        "functional_error": null,
+        "natural_broken": 0,
+        "slow_broken": 0,
+        "correct": true
+      },
+      "static_findings": 0,
+      "confirmed": false,
+      "attempts": null,
+      "accepted": null,
+      "healed": null,
+      "patch": null
+    }
+  ]
+}

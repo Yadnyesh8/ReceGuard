@@ -1,0 +1,170 @@
+version: 1
+
+app:
+  module: "realworld.main:app"
+  start: "uvicorn realworld.main:app --host 0.0.0.0 --port 8000"
+  dockerfile: "Dockerfile"
+  health_path: "/health"
+  base_url: "http://localhost:8000"
+  database_url_env: "DATABASE_URL"
+  # This app drives an async engine, so the URL it is handed must name the
+  # async driver. RaceGuard does not guess this.
+  database_url_driver: "asyncpg"
+  migrate: "alembic upgrade head"
+  test_command: "pytest -q"
+  thread_pool_size: 40
+
+database:
+  # Pinned by digest, not by tag. A moved tag silently changes what every
+  # verification ran against, which quietly invalidates any number this tool
+  # produced before the move.
+  image: "postgres:17-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73"
+
+defaults:
+  mode: container
+  trials: 20
+  concurrency: 4
+  sync: barrier
+  amplify: true
+  amplify_ms: 25
+
+targets:
+  # Starbucks, 2015: a $5 card confirms two $5 transfers at once. Two
+  # recipients, so a lost debit leaves both credits standing.
+  - id: card_transfer
+    handler: "realworld/routes/cards.py::transfer_balance"
+    spec: "a transfer must never change the total balance across the gift cards"
+    group:
+      - route: "POST /cards/transfer"
+        payload: { from_card: 1, to_card: 2, amount: 5 }
+      - route: "POST /cards/transfer"
+        payload: { from_card: 1, to_card: 3, amount: 5 }
+    seed:
+      gift_cards:
+        - { id: 1, owner: "alice", balance: 5 }
+        - { id: 2, owner: "alice", balance: 0 }
+        - { id: 3, owner: "alice", balance: 0 }
+    invariant:
+      kind: conservation
+      table: gift_cards
+      column: balance
+      key_columns: ["id"]
+      expected_total: 5
+
+  # Stripe, HackerOne #1849626: a one-time fee discount accepted in parallel.
+  - id: offer_accept
+    route: "POST /offers/1/accept"
+    handler: "realworld/routes/offers.py::accept_offer"
+    spec: "a fee discount offer must be accepted at most once"
+    seed:
+      fee_offers:
+        - { id: 1, merchant: "acme", volume: 20000, accepted: false }
+    invariant:
+      kind: single_use
+      table: fee_credits
+      key_columns: ["offer_id"]
+      limit: 1
+
+  # Reverb, HackerOne #759247: one gift code, redeemed twice.
+  - id: gift_redeem
+    route: "POST /gift-codes/redeem"
+    handler: "realworld/routes/giftcodes.py::redeem_gift_code"
+    spec: "a gift code must credit an account at most once"
+    payload: { code: "GIFT50", username: "bob" }
+    seed:
+      gift_codes:
+        - { id: 1, code: "GIFT50", amount: 50, redeemed: false }
+    invariant:
+      kind: single_use
+      table: store_credits
+      key_columns: ["gift_code_id"]
+      limit: 1
+
+  # web2py IS_NOT_IN_DB, 2008: two identical registrations.
+  - id: register
+    route: "POST /register"
+    handler: "realworld/routes/registrations.py::register"
+    spec: "a username must be registered at most once"
+    payload: { username: "ivan" }
+    invariant:
+      kind: duplicate_insert
+      table: registrations
+      key_columns: ["username"]
+
+  # Keybase, HackerOne #115007: one invitation left, two sent.
+  - id: invite_limit
+    route: "POST /invites"
+    handler: "realworld/routes/invites.py::send_invite"
+    spec: "an inviter must never send more invitations than they were given"
+    payload: { inviter_id: 1, email: "friend@example.com" }
+    seed:
+      inviters:
+        - { id: 1, username: "max", invites_left: 1 }
+    invariant:
+      kind: conservation
+      table: inviters
+      column: invites_left
+      check_sql: |
+        SELECT i.id, i.invites_left, s.sent
+        FROM inviters i
+        CROSS JOIN (SELECT COUNT(*) AS sent FROM invitations) s
+        WHERE i.id = 1 AND i.invites_left + s.sent <> 1
+
+  # Shopify, HackerOne #176127: one staff seat left, two members added.
+  - id: staff_limit
+    route: "POST /stores/1/staff"
+    handler: "realworld/services/staff.py::add_staff"
+    spec: "a store must never have more staff than its staff_limit"
+    payload: { email: "new@example.com" }
+    seed:
+      stores:
+        - { id: 1, name: "corner shop", staff_limit: 2 }
+      staff_members:
+        - { id: 1, store_id: 1, email: "owner@example.com" }
+    invariant:
+      kind: aggregate_limit
+      table: staff_members
+      key_columns: ["store_id"]
+      limit: 2
+
+  # Instacart, HackerOne #157996: one customer, one promo, used twice.
+  - id: promo_once
+    route: "POST /promos/apply"
+    handler: "realworld/routes/promos.py::apply_promo"
+    spec: "a customer must use a promo code at most once"
+    payload: { code: "WELCOME", customer_id: 7 }
+    seed:
+      promos:
+        - { id: 1, code: "WELCOME", discount: 10 }
+    invariant:
+      kind: duplicate_insert
+      table: promo_redemptions
+      key_columns: ["promo_id", "customer_id"]
+
+  # Urban Dictionary, HackerOne #152717: one voter, two votes.
+  - id: vote_once
+    route: "POST /definitions/1/vote"
+    handler: "realworld/routes/votes.py::vote"
+    spec: "a voter must vote on a definition at most once"
+    payload: { voter: "sam" }
+    seed:
+      definitions:
+        - { id: 1, term: "race", thumbs_up: 0 }
+    invariant:
+      kind: duplicate_insert
+      table: votes
+      key_columns: ["definition_id", "voter"]
+
+  # InnoGames, HackerOne #509629: the activation reward granted twice.
+  - id: email_reward
+    route: "POST /players/1/activate-email"
+    handler: "realworld/routes/players.py::activate_email"
+    spec: "activating an email must grant the reward at most once"
+    seed:
+      players:
+        - { id: 1, email: "p@example.com", email_verified: false, diamonds: 0 }
+    invariant:
+      kind: single_use
+      table: diamond_grants
+      key_columns: ["player_id"]
+      limit: 1

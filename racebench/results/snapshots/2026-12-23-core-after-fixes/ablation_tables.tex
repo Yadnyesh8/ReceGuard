@@ -1,0 +1,42 @@
+\begin{table}[t]
+\centering
+\caption{Detection on racebench core: 14 vulnerable endpoints, 6 safe controls}
+\label{tab:ablation-detection}
+\begin{tabular}{lrrrrrr}
+\toprule
+Mode & Precision & Recall & F1 & FPR & Confirmed & Localized \\
+\midrule
+baseline\_b\_static\_only & 100.0\% & 100.0\% & 100.0\% & 0.0\% & n/a & 100.0\% \\
+baseline\_c\_naive\_burst & 100.0\% & 85.7\% & 92.3\% & 0.0\% & 85.7\% & 100.0\% \\
+full\_system & 100.0\% & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Mechanical half fixes: the check repeated right before the write}
+\label{tab:ablation-seeded}
+\begin{tabular}{lrrr}
+\toprule
+Wrong patches & Passed at 0 ms & Of those, caught at 50 ms & Rejection rate \\
+\midrule
+14 & 2 & 2 & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Median milliseconds per tool call}
+\label{tab:ablation-overhead}
+\begin{tabular}{lrrrrr}
+\toprule
+Mode & Upload & Delta sync & Static & Sandbox boot & Dynamic \\
+\midrule
+baseline\_b\_static\_only & n/a & n/a & 412.1 & n/a & n/a \\
+baseline\_c\_naive\_burst & n/a & n/a & 32.7 & 1582.5 & 411.5 \\
+full\_system & n/a & n/a & 32.4 & 1725.6 & 573 \\
+\bottomrule
+\end{tabular}
+\end{table}

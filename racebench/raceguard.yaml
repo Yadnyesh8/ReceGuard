@@ -1,0 +1,231 @@
+# Live verification targets for racebench: route, payload and the invariant each
+# endpoint must keep. `raceguard` boots app.main:app from a sandbox copy against the
+# compose database and POSTs /admin/reset before every trial.
+version: 1
+app:
+  module: app.main:app
+  health_path: /health
+  reset: POST /admin/reset
+  database_url_env: RACEBENCH_DATABASE_URL
+  env:
+    RACEBENCH_DATABASE_URL: ${RACEBENCH_DATABASE_URL:-postgresql+asyncpg://racebench:racebench@localhost:55432/racebench}
+defaults:
+  concurrency: 15
+  sync: barrier
+targets:
+- id: v01_purchase
+  route: POST /v1/inventory/purchase
+  payload:
+    product_id: 1
+    qty: 1
+  perf_payload: {product_id: "{i}", qty: 1}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: inventory oversell holds
+    check_sql: SELECT q.observed FROM (SELECT (SELECT count(*) FROM orders) <= 1 AS held, 'orders=' || (SELECT count(*) FROM orders) || ' stock=' || (SELECT stock FROM products WHERE id = 1) AS observed)
+      q WHERE NOT q.held
+- id: v02_withdraw
+  route: POST /v1/wallet/withdraw
+  payload:
+    wallet_id: 1
+    amount: 60
+  perf_payload: {wallet_id: "{i}", amount: 60}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: wallet overdraft holds
+    check_sql: SELECT q.observed FROM (SELECT r.balance + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'balance=' || r.balance || ' recorded=' || coalesce(sum(x.amount),
+      0) AS observed FROM wallets r LEFT JOIN withdrawals x ON x.wallet_id = r.id WHERE r.id = 1 GROUP BY r.balance) q WHERE NOT q.held
+- id: v03_transfer
+  route: POST /v1/wallet/transfer
+  payload:
+    from_id: 1
+    to_id: 2
+    amount: 60
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: two-account transfer holds
+    check_sql: SELECT q.observed FROM (SELECT s.balance + t.total = 100 AND r.balance = t.total AS held, 'sender=' || s.balance || ' receiver=' || r.balance || ' transferred=' || t.total AS observed FROM
+      wallets s, wallets r, (SELECT coalesce(sum(amount), 0) AS total FROM transfers) t WHERE s.id = 1 AND r.id = 2) q WHERE NOT q.held
+- id: v04_redeem_coupon
+  route: POST /v1/coupons/redeem
+  payload:
+    code: WELCOME
+    user_id: '{i}'
+  perf_payload: {code: "CODE-{i}", user_id: "{i}"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: single-use coupon holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 1 AS held, 'coupon_redemptions=' || count(*) AS observed FROM coupon_redemptions) q WHERE NOT q.held
+- id: v05_claim_gift_card
+  route: POST /v1/giftcards/claim
+  payload:
+    card_id: 1
+    amount: 60
+  perf_payload: {card_id: "{i}", amount: 60}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: gift card double claim holds
+    check_sql: SELECT q.observed FROM (SELECT r.remaining + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'remaining=' || r.remaining || ' recorded=' || coalesce(sum(x.amount),
+      0) AS observed FROM gift_cards r LEFT JOIN gift_card_claims x ON x.card_id = r.id WHERE r.id = 1 GROUP BY r.remaining) q WHERE NOT q.held
+- id: v06_book_seat
+  route: POST /v1/seats/book
+  payload:
+    seat_id: 1
+    user_id: '{i}'
+  perf_payload: {seat_id: "{i}", user_id: "{i}"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: seat double booking holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 1 AS held, 'bookings=' || count(*) AS observed FROM bookings) q WHERE NOT q.held
+- id: v07_like_review
+  route: POST /v1/reviews/like
+  payload:
+    review_id: 1
+    user_id: 7
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: duplicate like holds
+    check_sql: SELECT q.observed FROM (SELECT count(l.id) <= 1 AND r.like_count = count(l.id) AS held, 'likes=' || count(l.id) || ' like_count=' || r.like_count AS observed FROM reviews r LEFT JOIN review_likes
+      l ON l.review_id = r.id WHERE r.id = 1 GROUP BY r.like_count) q WHERE NOT q.held
+- id: v08_verify_otp
+  route: POST /v1/auth/otp-verify
+  payload:
+    challenge_id: 1
+    code: '424242'
+  perf_payload: {challenge_id: "{i}", code: "424242"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: OTP attempt limit bypass holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 3 AS held, 'otp_attempts=' || count(*) AS observed FROM otp_attempts) q WHERE NOT q.held
+- id: v09_register
+  route: POST /v1/users/register
+  payload:
+    email: race@example.com
+  perf_payload: {email: "user{i}@example.com"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: duplicate registration holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 1 AS held, 'users=' || count(*) AS observed FROM users) q WHERE NOT q.held
+- id: v10_consume_api_key
+  route: POST /v1/api-keys/consume
+  payload:
+    key: rb_test_key
+  perf_payload: {key: "rb_key_{i}"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: API key quota bypass holds
+    check_sql: SELECT q.observed FROM (SELECT count(u.id) <= 5 AND k.used_count = count(u.id) AS held, 'uses=' || count(u.id) || ' used_count=' || k.used_count AS observed FROM api_keys k LEFT JOIN api_key_uses
+      u ON u.key_id = k.id WHERE k.id = 1 GROUP BY k.used_count) q WHERE NOT q.held
+- id: v11_place_bid
+  route: POST /v1/auctions/bid
+  payload:
+    auction_id: 1
+    user_id: '{i}'
+    amount: '{i}'
+  perf_payload: {auction_id: "{i}", user_id: "{i}", amount: 5}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: auction lost high bid holds
+    check_sql: SELECT q.observed FROM (SELECT a.highest_bid = coalesce(max(b.amount), 0) AS held, 'highest_bid=' || a.highest_bid || ' max_accepted=' || coalesce(max(b.amount), 0) AS observed FROM auctions
+      a LEFT JOIN bids b ON b.auction_id = a.id WHERE a.id = 1 GROUP BY a.highest_bid) q WHERE NOT q.held
+- id: v12_claim_referral
+  route: POST /v1/referrals/claim
+  payload:
+    referrer_id: 1
+    referee: friend{i}@example.com
+  perf_payload: {referrer_id: "{i}", referee: "friend{i}@example.com"}
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: referral reward cap holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 3 AS held, 'referral_rewards=' || count(*) AS observed FROM referral_rewards) q WHERE NOT q.held
+- id: v13_bump_counter
+  route: POST /v1/cache/counter
+  payload:
+    key: views
+  perf_payload: {key: "views-{i}"}
+  success_counter:
+    path: /admin/state
+    key: cache_counter
+- id: v14_claim_slot
+  route: POST /v1/files/claim-slot
+  payload:
+    slot_id: 1
+    claimant: worker-{i}
+  perf_payload: {slot_id: "{i}", claimant: "worker-{i}"}
+  max_successes: 1
+- id: s01_safe_purchase
+  route: POST /v1/safe/inventory/purchase
+  payload:
+    product_id: 1
+    qty: 1
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: atomic conditional purchase holds
+    check_sql: SELECT q.observed FROM (SELECT (SELECT count(*) FROM orders) <= 1 AS held, 'orders=' || (SELECT count(*) FROM orders) || ' stock=' || (SELECT stock FROM products WHERE id = 1) AS observed)
+      q WHERE NOT q.held
+- id: s02_safe_withdraw
+  route: POST /v1/safe/wallet/withdraw
+  payload:
+    wallet_id: 1
+    amount: 60
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: locked withdrawal holds
+    check_sql: SELECT q.observed FROM (SELECT r.balance + coalesce(sum(x.amount), 0) = 100 AND coalesce(sum(x.amount), 0) <= 100 AS held, 'balance=' || r.balance || ' recorded=' || coalesce(sum(x.amount),
+      0) AS observed FROM wallets r LEFT JOIN withdrawals x ON x.wallet_id = r.id WHERE r.id = 1 GROUP BY r.balance) q WHERE NOT q.held
+- id: s03_safe_redeem_coupon
+  route: POST /v1/safe/coupons/redeem
+  payload:
+    code: WELCOME
+    user_id: '{i}'
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: unique-constrained coupon holds
+    check_sql: SELECT q.observed FROM (SELECT count(*) <= 1 AS held, 'safe_coupon_redemptions=' || count(*) AS observed FROM safe_coupon_redemptions) q WHERE NOT q.held
+- id: s04_safe_place_bid
+  route: POST /v1/safe/auctions/bid
+  payload:
+    auction_id: 1
+    user_id: '{i}'
+    amount: '{i}'
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: optimistic auction bid holds
+    check_sql: SELECT q.observed FROM (SELECT a.highest_bid = coalesce(max(b.amount), 0) AS held, 'highest_bid=' || a.highest_bid || ' max_accepted=' || coalesce(max(b.amount), 0) AS observed FROM auctions
+      a LEFT JOIN bids b ON b.auction_id = a.id WHERE a.id = 1 GROUP BY a.highest_bid) q WHERE NOT q.held
+- id: s05_safe_charge
+  route: POST /v1/safe/payments/charge
+  payload:
+    wallet_id: 1
+    amount: 60
+  headers:
+    Idempotency-Key: order-1001
+  invariant:
+    kind: conservation
+    table: ''
+    predicate: idempotent charge holds
+    check_sql: SELECT q.observed FROM (SELECT count(c.id) <= 1 AND w.balance = 100 - coalesce(sum(c.amount), 0) AS held, 'charges=' || count(c.id) || ' balance=' || w.balance AS observed FROM wallets w
+      LEFT JOIN charges c ON c.wallet_id = w.id WHERE w.id = 1 GROUP BY w.balance) q WHERE NOT q.held
+- id: s06_safe_bump_counter
+  route: POST /v1/safe/cache/counter
+  payload:
+    key: views
+  success_counter:
+    path: /admin/state
+    key: safe_cache_counter

@@ -1,0 +1,603 @@
+{
+  "suite": "core",
+  "started": "2026-12-22T19:02:04+00:00",
+  "agent": null,
+  "environment": {
+    "raceguard": "0.1.0",
+    "postgresql": "16.15",
+    "python": "3.13.15",
+    "machine": "Darwin arm64, 14 cores",
+    "cloud": null
+  },
+  "oracle_on_original": {
+    "V01": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V02": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V03": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V04": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V05": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V06": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V07": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V08": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V09": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V10": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V11": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V12": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V13": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "V14": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "S01": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "S02": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "S03": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "S04": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "S05": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "S06": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    }
+  },
+  "modes": {
+    "baseline_b_static_only": {
+      "detection": {
+        "confusion": {
+          "tp": 14,
+          "fp": 0,
+          "tn": 6,
+          "fn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": null,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "V01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V11",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V12",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V13",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "V14",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "S01",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S02",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S03",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S04",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S05",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S06",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 412.1,
+        "sandbox_boot_ms": null,
+        "dynamic_ms": null
+      }
+    },
+    "baseline_c_naive_burst": {
+      "detection": {
+        "confusion": {
+          "tp": 12,
+          "fp": 0,
+          "tn": 6,
+          "fn": 2
+        },
+        "precision": 1.0,
+        "recall": 0.8571,
+        "f1": 0.9231,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": 0.8571,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "V01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V11",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V12",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V13",
+            "is_vulnerable": true,
+            "flagged": false
+          },
+          {
+            "id": "V14",
+            "is_vulnerable": true,
+            "flagged": false
+          },
+          {
+            "id": "S01",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S02",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S03",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S04",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S05",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S06",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 32.7,
+        "sandbox_boot_ms": 1582.5,
+        "dynamic_ms": 411.5
+      }
+    },
+    "full_system": {
+      "detection": {
+        "confusion": {
+          "tp": 14,
+          "fp": 0,
+          "tn": 6,
+          "fn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": 1.0,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "V01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V11",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V12",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V13",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "V14",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "S01",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S02",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S03",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S04",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S05",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "S06",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 32.4,
+        "sandbox_boot_ms": 1725.6,
+        "dynamic_ms": 573.0
+      }
+    }
+  },
+  "seeded_partial_patches": {
+    "wrong_patches": 14,
+    "passed_delay_0": 2,
+    "of_those_caught_at_delay_50": 2,
+    "false_fix_rejection_rate": 1.0
+  }
+}

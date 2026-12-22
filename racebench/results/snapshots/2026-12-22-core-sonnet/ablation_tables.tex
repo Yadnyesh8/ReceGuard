@@ -1,0 +1,60 @@
+\begin{table}[t]
+\centering
+\caption{Detection on racebench: 14 vulnerable endpoints, 6 safe controls}
+\label{tab:ablation-detection}
+\begin{tabular}{lrrrrrr}
+\toprule
+Mode & Precision & Recall & F1 & FPR & Confirmed & Localized \\
+\midrule
+baseline\_a\_llm\_only & 100.0\% & 100.0\% & 100.0\% & 0.0\% & n/a & 100.0\% \\
+baseline\_b\_static\_only & 100.0\% & 100.0\% & 100.0\% & 0.0\% & n/a & 100.0\% \\
+baseline\_c\_naive\_burst & 100.0\% & 85.7\% & 92.3\% & 0.0\% & 85.7\% & 100.0\% \\
+full\_system & 100.0\% & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Repair, judged independently of the tool that accepted the patch}
+\label{tab:ablation-repair}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Mode & Pass@1 & Pass@3 & Accepted & Right but refused & False-fixed & Rejected & p95 ratio \\
+\midrule
+baseline\_a\_llm\_only & 100.0\% & 100.0\% & 14 & 0 & 0.0\% & n/a & 1x \\
+baseline\_b\_static\_only & 100.0\% & 100.0\% & 14 & 0 & 0.0\% & n/a & 1.01x \\
+baseline\_c\_naive\_burst & 85.7\% & 85.7\% & 12 & 0 & 0.0\% & n/a & 1.01x \\
+full\_system & 100.0\% & 100.0\% & 13 & 1 & 0.0\% & n/a & 1.02x \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Mechanical half fixes: the check repeated right before the write}
+\label{tab:ablation-seeded}
+\begin{tabular}{lrrr}
+\toprule
+Wrong patches & Passed at 0 ms & Of those, caught at 50 ms & Rejection rate \\
+\midrule
+14 & 2 & 2 & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Median milliseconds per tool call}
+\label{tab:ablation-overhead}
+\begin{tabular}{lrrrrr}
+\toprule
+Mode & Upload & Delta sync & Static & Sandbox boot & Dynamic \\
+\midrule
+baseline\_a\_llm\_only & n/a & n/a & n/a & n/a & n/a \\
+baseline\_b\_static\_only & n/a & n/a & 393.1 & n/a & n/a \\
+baseline\_c\_naive\_burst & n/a & n/a & 32.9 & 1589.7 & 408.5 \\
+full\_system & n/a & n/a & 92.5 & 1693.3 & 564 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,473 @@
+{
+  "suite": "hard",
+  "started": "2026-12-22T18:59:40+00:00",
+  "agent": null,
+  "environment": {
+    "raceguard": "0.1.0",
+    "postgresql": "16.15",
+    "python": "3.13.15",
+    "machine": "Darwin arm64, 14 cores",
+    "cloud": null
+  },
+  "oracle_on_original": {
+    "H01": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H02": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H03": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H04": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H05": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H06": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H07": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H08": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H09": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H10": {
+      "functional_error": null,
+      "natural_broken": 3,
+      "slow_broken": 3,
+      "correct": false
+    },
+    "H11": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "H12": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "H13": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "H14": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    },
+    "H15": {
+      "functional_error": null,
+      "natural_broken": 0,
+      "slow_broken": 0,
+      "correct": true
+    }
+  },
+  "modes": {
+    "baseline_b_static_only": {
+      "detection": {
+        "confusion": {
+          "tp": 10,
+          "fp": 0,
+          "tn": 5,
+          "fn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": null,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "H01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": false
+          },
+          {
+            "id": "H11",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H12",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H13",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H14",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H15",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 493.8,
+        "sandbox_boot_ms": null,
+        "dynamic_ms": null
+      }
+    },
+    "baseline_c_naive_burst": {
+      "detection": {
+        "confusion": {
+          "tp": 10,
+          "fp": 0,
+          "tn": 5,
+          "fn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": 1.0,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "H01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H11",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H12",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H13",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H14",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H15",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 44.7,
+        "sandbox_boot_ms": 1612.3,
+        "dynamic_ms": 431.0
+      }
+    },
+    "full_system": {
+      "detection": {
+        "confusion": {
+          "tp": 10,
+          "fp": 0,
+          "tn": 5,
+          "fn": 0
+        },
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "localization_accuracy": 1.0,
+        "exploit_confirmation_rate": 1.0,
+        "unmatched_findings": 0,
+        "cases": [
+          {
+            "id": "H01",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H02",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H03",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H04",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H05",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H06",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H07",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H08",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H09",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H10",
+            "is_vulnerable": true,
+            "flagged": true,
+            "localized": true,
+            "confirmed": true
+          },
+          {
+            "id": "H11",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H12",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H13",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H14",
+            "is_vulnerable": false,
+            "flagged": false
+          },
+          {
+            "id": "H15",
+            "is_vulnerable": false,
+            "flagged": false
+          }
+        ]
+      },
+      "repair": null,
+      "overhead_ms": {
+        "upload_ms": null,
+        "delta_sync_ms": null,
+        "static_ms": 44.7,
+        "sandbox_boot_ms": 1618.1,
+        "dynamic_ms": 2395.5
+      }
+    }
+  },
+  "seeded_partial_patches": null
+}

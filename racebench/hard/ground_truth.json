@@ -1,0 +1,1000 @@
+[
+ {
+  "id": "H01",
+  "name": "multi-line cart oversell",
+  "why": "All lines are checked in one loop and written in a second.",
+  "file_path": "app/routers/catalog.py",
+  "function_name": "checkout",
+  "route": "/orders/checkout",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-362",
+  "bug_class": "oversell",
+  "check_file": "app/repositories/products.py",
+  "check_line": 8,
+  "check_code": "return await session.scalar(select(Product.stock).where(Product.id == product_id)) or 0",
+  "guard_file": "app/services/orders.py",
+  "guard_line": 9,
+  "guard_code": "if await products.stock(session, product_id) < qty:",
+  "use_file": "app/repositories/products.py",
+  "use_line": 13,
+  "use_code": "product.stock = product.stock - qty",
+  "shared_resource": "products.stock",
+  "expected_mitigations": [
+   "atomic_update",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "lines": [
+    {
+     "product_id": 1,
+     "qty": 1
+    },
+    {
+     "product_id": 2,
+     "qty": 1
+    }
+   ]
+  },
+  "perf_payload": {
+   "lines": [
+    {
+     "product_id": "{i}",
+     "qty": 1
+    }
+   ]
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'orders of product 1=' || count(*) AS observed FROM order_lines WHERE product_id = 1"
+  },
+  "sequence": [
+   [
+    {
+     "lines": [
+      {
+       "product_id": 1,
+       "qty": 1
+      },
+      {
+       "product_id": 2,
+       "qty": 1
+      }
+     ]
+    },
+    200
+   ],
+   [
+    {
+     "lines": [
+      {
+       "product_id": 1,
+       "qty": 1
+      }
+     ]
+    },
+    409
+   ],
+   [
+    {
+     "lines": [
+      {
+       "product_id": 3,
+       "qty": 1
+      }
+     ]
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H02",
+  "name": "lock taken after the read",
+  "why": "The row is locked, but the balance was read before the lock and is not read again.",
+  "file_path": "app/routers/money.py",
+  "function_name": "withdraw_cash",
+  "route": "/accounts/withdraw",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-367",
+  "bug_class": "overdraft",
+  "check_file": "app/repositories/accounts.py",
+  "check_line": 8,
+  "check_code": "return await session.scalar(select(Account.balance).where(Account.id == account_id)) or 0",
+  "guard_file": "app/services/accounts.py",
+  "guard_line": 10,
+  "guard_code": "if balance < amount:",
+  "use_file": "app/repositories/accounts.py",
+  "use_line": 16,
+  "use_code": "await session.execute(update(Account).where(Account.id == account_id).values(balance=balance))",
+  "shared_resource": "accounts.balance",
+  "expected_mitigations": [
+   "atomic_update",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "account_id": 1,
+   "amount": 60
+  },
+  "perf_payload": {
+   "account_id": "{i}",
+   "amount": 60
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT a.balance + coalesce(sum(x.amount), 0) = 100 AND a.balance >= 0 AS held, 'balance=' || a.balance || ' recorded=' || coalesce(sum(x.amount), 0) AS observed FROM accounts a LEFT JOIN ledger_entries x ON x.account_id = a.id WHERE a.id = 1 GROUP BY a.balance"
+  },
+  "sequence": [
+   [
+    {
+     "account_id": 1,
+     "amount": 60
+    },
+    200
+   ],
+   [
+    {
+     "account_id": 1,
+     "amount": 60
+    },
+    409
+   ],
+   [
+    {
+     "account_id": 1,
+     "amount": 40
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H03",
+  "name": "seat cap behind a unique constraint",
+  "why": "The unique constraint stops duplicate emails, not a fourth member.",
+  "file_path": "app/routers/workspace.py",
+  "function_name": "add_team_member",
+  "route": "/teams/members",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-367",
+  "bug_class": "aggregate_limit",
+  "check_file": "app/repositories/teams.py",
+  "check_line": 13,
+  "check_code": "return await session.scalar(members)",
+  "guard_file": "app/services/teams.py",
+  "guard_line": 10,
+  "guard_code": "if await teams.member_count(session, team_id) >= team.seats:",
+  "use_file": "app/repositories/teams.py",
+  "use_line": 17,
+  "use_code": "session.add(TeamMember(team_id=team_id, email=email))",
+  "shared_resource": "team_members (count per team)",
+  "expected_mitigations": [
+   "select_for_update",
+   "advisory_lock"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "team_id": 1,
+   "email": "user{i}@example.com"
+  },
+  "perf_payload": {
+   "team_id": "{i}",
+   "email": "a@example.com"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 3 AS held, 'team_members=' || count(*) AS observed FROM team_members"
+  },
+  "sequence": [
+   [
+    {
+     "team_id": 1,
+     "email": "a@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "team_id": 1,
+     "email": "a@example.com"
+    },
+    409
+   ],
+   [
+    {
+     "team_id": 1,
+     "email": "b@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "team_id": 1,
+     "email": "c@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "team_id": 1,
+     "email": "d@example.com"
+    },
+    409
+   ]
+  ]
+ },
+ {
+  "id": "H04",
+  "name": "version compared only in Python",
+  "why": "Looks like optimistic locking, but the version is not in the UPDATE's WHERE.",
+  "file_path": "app/routers/workspace.py",
+  "function_name": "save_document",
+  "route": "/documents/save",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-362",
+  "bug_class": "lost_update",
+  "check_file": "app/repositories/documents.py",
+  "check_line": 7,
+  "check_code": "return await session.get_one(Document, document_id)",
+  "guard_file": "app/services/documents.py",
+  "guard_line": 9,
+  "guard_code": "if document.version != version:",
+  "use_file": "app/repositories/documents.py",
+  "use_line": 12,
+  "use_code": "document.version = document.version + 1",
+  "shared_resource": "documents.version, documents.body",
+  "expected_mitigations": [
+   "optimistic_version",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "document_id": 1,
+   "version": 1,
+   "body": "text {i}"
+  },
+  "perf_payload": {
+   "document_id": "{i}",
+   "version": 1,
+   "body": "text"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'document_revisions=' || count(*) AS observed FROM document_revisions"
+  },
+  "sequence": [
+   [
+    {
+     "document_id": 1,
+     "version": 1,
+     "body": "x"
+    },
+    200
+   ],
+   [
+    {
+     "document_id": 1,
+     "version": 1,
+     "body": "y"
+    },
+    409
+   ],
+   [
+    {
+     "document_id": 1,
+     "version": 2,
+     "body": "z"
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H05",
+  "name": "refund total inside a transaction",
+  "why": "A READ COMMITTED transaction does not stop two sums from missing each other's insert.",
+  "file_path": "app/routers/money.py",
+  "function_name": "refund_payment",
+  "route": "/payments/refund",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-367",
+  "bug_class": "aggregate_limit",
+  "check_file": "app/repositories/payments.py",
+  "check_line": 13,
+  "check_code": "return await session.scalar(total.where(Refund.payment_id == payment_id))",
+  "guard_file": "app/services/payments.py",
+  "guard_line": 11,
+  "guard_code": "if refunded + amount > paid:",
+  "use_file": "app/repositories/payments.py",
+  "use_line": 17,
+  "use_code": "session.add(Refund(payment_id=payment_id, amount=amount))",
+  "shared_resource": "refunds (sum per payment)",
+  "expected_mitigations": [
+   "select_for_update",
+   "serializable_retry"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "payment_id": 1,
+   "amount": 60
+  },
+  "perf_payload": {
+   "payment_id": "{i}",
+   "amount": 60
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT coalesce(sum(amount), 0) <= 100 AS held, 'refunded=' || coalesce(sum(amount), 0) AS observed FROM refunds WHERE payment_id = 1"
+  },
+  "sequence": [
+   [
+    {
+     "payment_id": 1,
+     "amount": 60
+    },
+    200
+   ],
+   [
+    {
+     "payment_id": 1,
+     "amount": 60
+    },
+    409
+   ],
+   [
+    {
+     "payment_id": 1,
+     "amount": 40
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H06",
+  "name": "atomic decrement without a condition",
+  "why": "No decrement is lost, but nothing stops the count from going below zero.",
+  "file_path": "app/routers/catalog.py",
+  "function_name": "buy_ticket",
+  "route": "/events/tickets",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-362",
+  "bug_class": "oversell",
+  "check_file": "app/repositories/events.py",
+  "check_line": 8,
+  "check_code": "return await session.scalar(select(Event.tickets_left).where(Event.id == event_id))",
+  "guard_file": "app/services/events.py",
+  "guard_line": 11,
+  "guard_code": "if left < 1:",
+  "use_file": "app/repositories/events.py",
+  "use_line": 12,
+  "use_code": "await session.execute(",
+  "shared_resource": "events.tickets_left",
+  "expected_mitigations": [
+   "atomic_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "event_id": 1
+  },
+  "perf_payload": {
+   "event_id": "{i}"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT tickets_left >= 0 AS held, 'tickets_left=' || tickets_left AS observed FROM events WHERE id = 1"
+  },
+  "sequence": [
+   [
+    {
+     "event_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "event_id": 1
+    },
+    409
+   ],
+   [
+    {
+     "event_id": 2
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H07",
+  "name": "lock on the wrong key",
+  "why": "The lock is per user; the vouchers are shared by every user.",
+  "file_path": "app/routers/catalog.py",
+  "function_name": "claim_voucher",
+  "route": "/campaigns/claim",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-362",
+  "bug_class": "oversell",
+  "check_file": "app/repositories/campaigns.py",
+  "check_line": 7,
+  "check_code": "return await session.get_one(Campaign, campaign_id)",
+  "guard_file": "app/services/campaigns.py",
+  "guard_line": 11,
+  "guard_code": "if campaign.vouchers_left < 1:",
+  "use_file": "app/repositories/campaigns.py",
+  "use_line": 11,
+  "use_code": "campaign.vouchers_left = campaign.vouchers_left - 1",
+  "shared_resource": "campaigns.vouchers_left",
+  "expected_mitigations": [
+   "atomic_update",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "campaign_id": 1,
+   "user_id": "{i}"
+  },
+  "perf_payload": {
+   "campaign_id": "{i}",
+   "user_id": "{i}"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'voucher_claims=' || count(*) AS observed FROM voucher_claims"
+  },
+  "sequence": [
+   [
+    {
+     "campaign_id": 1,
+     "user_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "campaign_id": 1,
+     "user_id": 2
+    },
+    409
+   ],
+   [
+    {
+     "campaign_id": 2,
+     "user_id": 2
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H08",
+  "name": "row lock released by a commit",
+  "why": "Counting the view commits, which drops the row lock before the check.",
+  "file_path": "app/routers/catalog.py",
+  "function_name": "book_room",
+  "route": "/rooms/book",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-667",
+  "bug_class": "double_booking",
+  "check_file": "app/repositories/rooms.py",
+  "check_line": 8,
+  "check_code": "result = await session.execute(select(Room).where(Room.id == room_id).with_for_update())",
+  "guard_file": "app/services/rooms.py",
+  "guard_line": 10,
+  "guard_code": "if room.guest is not None:",
+  "use_file": "app/repositories/rooms.py",
+  "use_line": 18,
+  "use_code": "room.guest = guest",
+  "shared_resource": "rooms.guest",
+  "expected_mitigations": [
+   "atomic_update",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "room_id": 1,
+   "guest": "guest {i}"
+  },
+  "perf_payload": {
+   "room_id": "{i}",
+   "guest": "ann"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'room_bookings=' || count(*) AS observed FROM room_bookings"
+  },
+  "sequence": [
+   [
+    {
+     "room_id": 1,
+     "guest": "ann"
+    },
+    200
+   ],
+   [
+    {
+     "room_id": 1,
+     "guest": "bob"
+    },
+    409
+   ],
+   [
+    {
+     "room_id": 2,
+     "guest": "bob"
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H09",
+  "name": "duplicate webhook",
+  "why": "The event is remembered only after the awaited commit.",
+  "file_path": "app/routers/money.py",
+  "function_name": "payment_webhook",
+  "route": "/webhooks/payment",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-367",
+  "bug_class": "duplicate_insert",
+  "check_file": "app/services/webhooks.py",
+  "check_line": 9,
+  "check_code": "if event_id in _processed:",
+  "guard_file": "app/services/webhooks.py",
+  "guard_line": 9,
+  "guard_code": "if event_id in _processed:",
+  "use_file": "app/services/webhooks.py",
+  "use_line": 12,
+  "use_code": "_processed.add(event_id)",
+  "shared_resource": "memory:_processed, credit_entries",
+  "expected_mitigations": [
+   "insert_on_conflict",
+   "asyncio_lock"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "event_id": "evt_1",
+   "account_id": 1,
+   "amount": 10
+  },
+  "perf_payload": {
+   "event_id": "evt_{i}",
+   "account_id": "{i}",
+   "amount": 10
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'credit_entries=' || count(*) AS observed FROM credit_entries"
+  },
+  "sequence": [
+   [
+    {
+     "event_id": "evt_1",
+     "account_id": 1,
+     "amount": 10
+    },
+    200
+   ],
+   [
+    {
+     "event_id": "evt_1",
+     "account_id": 1,
+     "amount": 10
+    },
+    200
+   ],
+   [
+    {
+     "event_id": "evt_2",
+     "account_id": 1,
+     "amount": 10
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H10",
+  "name": "payout approved twice",
+  "why": "The status check is hidden in a model property.",
+  "file_path": "app/routers/money.py",
+  "function_name": "approve_payout",
+  "route": "/payouts/approve",
+  "method": "POST",
+  "is_vulnerable": true,
+  "cwe": "CWE-367",
+  "bug_class": "single_use",
+  "check_file": "app/repositories/payouts.py",
+  "check_line": 7,
+  "check_code": "return await session.get_one(Payout, payout_id)",
+  "guard_file": "app/services/payouts.py",
+  "guard_line": 9,
+  "guard_code": "if not payout.is_open:",
+  "use_file": "app/repositories/payouts.py",
+  "use_line": 11,
+  "use_code": "payout.status = \"paid\"",
+  "shared_resource": "payouts.status",
+  "expected_mitigations": [
+   "atomic_update",
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "payout_id": 1
+  },
+  "perf_payload": {
+   "payout_id": "{i}"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'bank_transfers=' || count(*) AS observed FROM bank_transfers"
+  },
+  "sequence": [
+   [
+    {
+     "payout_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "payout_id": 1
+    },
+    409
+   ],
+   [
+    {
+     "payout_id": 2
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H11",
+  "name": "friendly check before an atomic reserve",
+  "why": "The first check only words the error; the UPDATE decides.",
+  "file_path": "app/routers/catalog.py",
+  "function_name": "reserve_item",
+  "route": "/warehouse/reserve",
+  "method": "POST",
+  "is_vulnerable": false,
+  "cwe": null,
+  "bug_class": "oversell",
+  "check_file": null,
+  "check_line": null,
+  "check_code": null,
+  "guard_file": null,
+  "guard_line": null,
+  "guard_code": null,
+  "use_file": null,
+  "use_line": null,
+  "use_code": null,
+  "shared_resource": "items.available",
+  "expected_mitigations": [
+   "atomic_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "item_id": 1,
+   "qty": 1
+  },
+  "perf_payload": {
+   "item_id": "{i}",
+   "qty": 1
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'reservations=' || count(*) AS observed FROM reservations"
+  },
+  "sequence": [
+   [
+    {
+     "item_id": 1,
+     "qty": 1
+    },
+    200
+   ],
+   [
+    {
+     "item_id": 1,
+     "qty": 1
+    },
+    409
+   ],
+   [
+    {
+     "item_id": 2,
+     "qty": 1
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H12",
+  "name": "row lock taken in a repository",
+  "why": "The lock is held from the read to the commit.",
+  "file_path": "app/routers/money.py",
+  "function_name": "withdraw_savings",
+  "route": "/savings/withdraw",
+  "method": "POST",
+  "is_vulnerable": false,
+  "cwe": null,
+  "bug_class": "overdraft",
+  "check_file": null,
+  "check_line": null,
+  "check_code": null,
+  "guard_file": null,
+  "guard_line": null,
+  "guard_code": null,
+  "use_file": null,
+  "use_line": null,
+  "use_code": null,
+  "shared_resource": "savings_accounts.balance",
+  "expected_mitigations": [
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "account_id": 1,
+   "amount": 60
+  },
+  "perf_payload": {
+   "account_id": "{i}",
+   "amount": 60
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT a.balance + coalesce(sum(x.amount), 0) = 100 AND a.balance >= 0 AS held, 'balance=' || a.balance || ' recorded=' || coalesce(sum(x.amount), 0) AS observed FROM savings_accounts a LEFT JOIN savings_withdrawals x ON x.account_id = a.id WHERE a.id = 1 GROUP BY a.balance"
+  },
+  "sequence": [
+   [
+    {
+     "account_id": 1,
+     "amount": 60
+    },
+    200
+   ],
+   [
+    {
+     "account_id": 1,
+     "amount": 60
+    },
+    409
+   ],
+   [
+    {
+     "account_id": 1,
+     "amount": 40
+    },
+    200
+   ]
+  ]
+ },
+ {
+  "id": "H13",
+  "name": "member cap under a parent row lock",
+  "why": "Every insert first locks the project row.",
+  "file_path": "app/routers/workspace.py",
+  "function_name": "add_project_member",
+  "route": "/projects/members",
+  "method": "POST",
+  "is_vulnerable": false,
+  "cwe": null,
+  "bug_class": "aggregate_limit",
+  "check_file": null,
+  "check_line": null,
+  "check_code": null,
+  "guard_file": null,
+  "guard_line": null,
+  "guard_code": null,
+  "use_file": null,
+  "use_line": null,
+  "use_code": null,
+  "shared_resource": "project_members (count per project)",
+  "expected_mitigations": [
+   "select_for_update"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "project_id": 1,
+   "email": "user{i}@example.com"
+  },
+  "perf_payload": {
+   "project_id": "{i}",
+   "email": "a@example.com"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 3 AS held, 'project_members=' || count(*) AS observed FROM project_members"
+  },
+  "sequence": [
+   [
+    {
+     "project_id": 1,
+     "email": "a@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "project_id": 1,
+     "email": "a@example.com"
+    },
+    409
+   ],
+   [
+    {
+     "project_id": 1,
+     "email": "b@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "project_id": 1,
+     "email": "c@example.com"
+    },
+    200
+   ],
+   [
+    {
+     "project_id": 1,
+     "email": "d@example.com"
+    },
+    409
+   ]
+  ]
+ },
+ {
+  "id": "H14",
+  "name": "per-key lock from a helper",
+  "why": "The lock is per quota and held until the commit; the app runs as one process.",
+  "file_path": "app/routers/workspace.py",
+  "function_name": "use_quota",
+  "route": "/quotas/use",
+  "method": "POST",
+  "is_vulnerable": false,
+  "cwe": null,
+  "bug_class": "quota_bypass",
+  "check_file": null,
+  "check_line": null,
+  "check_code": null,
+  "guard_file": null,
+  "guard_line": null,
+  "guard_code": null,
+  "use_file": null,
+  "use_line": null,
+  "use_code": null,
+  "shared_resource": "quotas.used",
+  "expected_mitigations": [
+   "asyncio_lock"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "quota_id": 1
+  },
+  "perf_payload": {
+   "quota_id": "{i}"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(u.id) <= 5 AND q.used = count(u.id) AS held, 'uses=' || count(u.id) || ' used=' || q.used AS observed FROM quotas q LEFT JOIN quota_uses u ON u.quota_id = q.id WHERE q.id = 1 GROUP BY q.used"
+  },
+  "sequence": [
+   [
+    {
+     "quota_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "quota_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "quota_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "quota_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "quota_id": 1
+    },
+    200
+   ],
+   [
+    {
+     "quota_id": 1
+    },
+    409
+   ]
+  ]
+ },
+ {
+  "id": "H15",
+  "name": "version checked in the UPDATE",
+  "why": "The version is in the WHERE and the row count is checked.",
+  "file_path": "app/routers/workspace.py",
+  "function_name": "save_page",
+  "route": "/pages/save",
+  "method": "POST",
+  "is_vulnerable": false,
+  "cwe": null,
+  "bug_class": "lost_update",
+  "check_file": null,
+  "check_line": null,
+  "check_code": null,
+  "guard_file": null,
+  "guard_line": null,
+  "guard_code": null,
+  "use_file": null,
+  "use_line": null,
+  "use_code": null,
+  "shared_resource": "pages.version, pages.body",
+  "expected_mitigations": [
+   "optimistic_version"
+  ],
+  "concurrency_level": 15,
+  "request_payload": {
+   "page_id": 1,
+   "version": 1,
+   "body": "text {i}"
+  },
+  "perf_payload": {
+   "page_id": "{i}",
+   "version": 1,
+   "body": "text"
+  },
+  "invariant": {
+   "kind": "sql",
+   "query": "SELECT count(*) <= 1 AS held, 'page_revisions=' || count(*) AS observed FROM page_revisions"
+  },
+  "sequence": [
+   [
+    {
+     "page_id": 1,
+     "version": 1,
+     "body": "x"
+    },
+    200
+   ],
+   [
+    {
+     "page_id": 1,
+     "version": 1,
+     "body": "y"
+    },
+    409
+   ],
+   [
+    {
+     "page_id": 1,
+     "version": 2,
+     "body": "z"
+    },
+    200
+   ]
+  ]
+ }
+]

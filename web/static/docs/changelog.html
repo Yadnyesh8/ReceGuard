@@ -108,6 +108,14 @@ each, when they sit in different files. MCP candidates carry the same as
 <li>Live verification on PostgreSQL returns <code>state_diff</code>, the rows each burst
 removed and added per table, and every result carries <code>timings</code>: <code>upload_ms</code>,
 <code>delta_sync_ms</code>, <code>static_ms</code>, <code>sandbox_boot_ms</code>, <code>dynamic_ms</code>.</li>
+<li><code>racebench</code> has a four-mode ablation runner (<code>benchmark/ablation_runner.py</code>):
+agent alone, static findings only, bursts at 0 ms, and the full system. Agents
+work on a blinded copy, patches are judged independently of RaceGuard, and the
+tables are written as JSON, Markdown and LaTeX.</li>
+<li><code>racebench/hard</code>: fifteen more endpoints split over routers, services and
+repositories, ten of them racy in ways that look handled. Run with <code>--suite hard</code>.</li>
+<li><code>racebench/empirical</code>: a study of how often a coding agent writes a race when the
+request does not mention one, and how often RaceGuard gets it fixed.</li>
 <li><code>verify_patch</code> requires three gates. It now also bursts with the delay inside
 the new guard, compares valid requests with the unpatched code, and reports
 req/s, p50 and p95 before and after. New statuses:

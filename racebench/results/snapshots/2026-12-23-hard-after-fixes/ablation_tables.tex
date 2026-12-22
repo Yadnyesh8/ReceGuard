@@ -1,0 +1,29 @@
+\begin{table}[t]
+\centering
+\caption{Detection on racebench hard: 10 vulnerable endpoints, 5 safe controls}
+\label{tab:ablation-detection}
+\begin{tabular}{lrrrrrr}
+\toprule
+Mode & Precision & Recall & F1 & FPR & Confirmed & Localized \\
+\midrule
+baseline\_b\_static\_only & 100.0\% & 100.0\% & 100.0\% & 0.0\% & n/a & 100.0\% \\
+baseline\_c\_naive\_burst & 100.0\% & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 100.0\% \\
+full\_system & 100.0\% & 100.0\% & 100.0\% & 0.0\% & 100.0\% & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Median milliseconds per tool call}
+\label{tab:ablation-overhead}
+\begin{tabular}{lrrrrr}
+\toprule
+Mode & Upload & Delta sync & Static & Sandbox boot & Dynamic \\
+\midrule
+baseline\_b\_static\_only & n/a & n/a & 493.8 & n/a & n/a \\
+baseline\_c\_naive\_burst & n/a & n/a & 44.7 & 1612.3 & 431 \\
+full\_system & n/a & n/a & 44.7 & 1618.1 & 2395.5 \\
+\bottomrule
+\end{tabular}
+\end{table}

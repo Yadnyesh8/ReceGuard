@@ -1,0 +1,690 @@
+{
+  "base_url": "http://localhost:8077",
+  "runs_per_case": 3,
+  "widen_ms": 0.0,
+  "summary": {
+    "vulnerable": 14,
+    "vulnerable_broken": 14,
+    "safe": 6,
+    "safe_held": 6
+  },
+  "cases": [
+    {
+      "id": "V01",
+      "name": "inventory oversell",
+      "route": "/v1/inventory/purchase",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "orders=15 stock=0"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "orders=15 stock=0"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "orders=15 stock=0"
+        }
+      ]
+    },
+    {
+      "id": "V02",
+      "name": "wallet overdraft",
+      "route": "/v1/wallet/withdraw",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "balance=40 recorded=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "balance=40 recorded=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "balance=40 recorded=900"
+        }
+      ]
+    },
+    {
+      "id": "V03",
+      "name": "two-account transfer",
+      "route": "/v1/wallet/transfer",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "sender=40 receiver=60 transferred=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "sender=40 receiver=60 transferred=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "sender=40 receiver=60 transferred=900"
+        }
+      ]
+    },
+    {
+      "id": "V04",
+      "name": "single-use coupon",
+      "route": "/v1/coupons/redeem",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "coupon_redemptions=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "coupon_redemptions=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "coupon_redemptions=15"
+        }
+      ]
+    },
+    {
+      "id": "V05",
+      "name": "gift card double claim",
+      "route": "/v1/giftcards/claim",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "remaining=40 recorded=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "remaining=40 recorded=900"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "remaining=40 recorded=900"
+        }
+      ]
+    },
+    {
+      "id": "V06",
+      "name": "seat double booking",
+      "route": "/v1/seats/book",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "bookings=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "bookings=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "bookings=15"
+        }
+      ]
+    },
+    {
+      "id": "V07",
+      "name": "duplicate like",
+      "route": "/v1/reviews/like",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "likes=15 like_count=1"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "likes=15 like_count=1"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "likes=15 like_count=1"
+        }
+      ]
+    },
+    {
+      "id": "V08",
+      "name": "OTP attempt limit bypass",
+      "route": "/v1/auth/otp-verify",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "401": 15
+          },
+          "held": false,
+          "observed": "otp_attempts=15"
+        },
+        {
+          "statuses": {
+            "401": 15
+          },
+          "held": false,
+          "observed": "otp_attempts=15"
+        },
+        {
+          "statuses": {
+            "401": 15
+          },
+          "held": false,
+          "observed": "otp_attempts=15"
+        }
+      ]
+    },
+    {
+      "id": "V09",
+      "name": "duplicate registration",
+      "route": "/v1/users/register",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "users=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "users=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "users=15"
+        }
+      ]
+    },
+    {
+      "id": "V10",
+      "name": "API key quota bypass",
+      "route": "/v1/api-keys/consume",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "uses=15 used_count=1"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "uses=15 used_count=1"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "uses=15 used_count=1"
+        }
+      ]
+    },
+    {
+      "id": "V11",
+      "name": "auction lost high bid",
+      "route": "/v1/auctions/bid",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 2,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "highest_bid=7 max_accepted=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": true,
+          "observed": "highest_bid=15 max_accepted=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "highest_bid=8 max_accepted=15"
+        }
+      ]
+    },
+    {
+      "id": "V12",
+      "name": "referral reward cap",
+      "route": "/v1/referrals/claim",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "referral_rewards=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "referral_rewards=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "referral_rewards=15"
+        }
+      ]
+    },
+    {
+      "id": "V13",
+      "name": "in-memory counter",
+      "route": "/v1/cache/counter",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "counter=3 successes=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "counter=3 successes=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "counter=3 successes=15"
+        }
+      ]
+    },
+    {
+      "id": "V14",
+      "name": "file slot claim",
+      "route": "/v1/files/claim-slot",
+      "is_vulnerable": true,
+      "verdict": "BROKEN",
+      "expected": "BROKEN",
+      "as_expected": true,
+      "broken_runs": 3,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": false,
+          "observed": "successes=15 file='worker-12'"
+        },
+        {
+          "statuses": {
+            "200": 10,
+            "409": 5
+          },
+          "held": false,
+          "observed": "successes=10 file='worker-11'"
+        },
+        {
+          "statuses": {
+            "200": 6,
+            "409": 9
+          },
+          "held": false,
+          "observed": "successes=6 file='worker-2'"
+        }
+      ]
+    },
+    {
+      "id": "S01",
+      "name": "atomic conditional purchase",
+      "route": "/v1/safe/inventory/purchase",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "orders=1 stock=0"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "orders=1 stock=0"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "orders=1 stock=0"
+        }
+      ]
+    },
+    {
+      "id": "S02",
+      "name": "locked withdrawal",
+      "route": "/v1/safe/wallet/withdraw",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "balance=40 recorded=60"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "balance=40 recorded=60"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "balance=40 recorded=60"
+        }
+      ]
+    },
+    {
+      "id": "S03",
+      "name": "unique-constrained coupon",
+      "route": "/v1/safe/coupons/redeem",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "safe_coupon_redemptions=1"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "safe_coupon_redemptions=1"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "safe_coupon_redemptions=1"
+        }
+      ]
+    },
+    {
+      "id": "S04",
+      "name": "optimistic auction bid",
+      "route": "/v1/safe/auctions/bid",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "highest_bid=5 max_accepted=5"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "highest_bid=2 max_accepted=2"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "highest_bid=13 max_accepted=13"
+        }
+      ]
+    },
+    {
+      "id": "S05",
+      "name": "idempotent charge",
+      "route": "/v1/safe/payments/charge",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "charges=1 balance=40"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "charges=1 balance=40"
+        },
+        {
+          "statuses": {
+            "200": 1,
+            "409": 14
+          },
+          "held": true,
+          "observed": "charges=1 balance=40"
+        }
+      ]
+    },
+    {
+      "id": "S06",
+      "name": "locked in-memory counter",
+      "route": "/v1/safe/cache/counter",
+      "is_vulnerable": false,
+      "verdict": "HELD",
+      "expected": "HELD",
+      "as_expected": true,
+      "broken_runs": 0,
+      "runs": [
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": true,
+          "observed": "counter=15 successes=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": true,
+          "observed": "counter=15 successes=15"
+        },
+        {
+          "statuses": {
+            "200": 15
+          },
+          "held": true,
+          "observed": "counter=15 successes=15"
+        }
+      ]
+    }
+  ]
+}

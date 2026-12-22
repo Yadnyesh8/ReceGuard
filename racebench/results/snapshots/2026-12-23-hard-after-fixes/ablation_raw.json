@@ -1,0 +1,4598 @@
+{
+ "suite": "hard",
+ "agent": null,
+ "modes": {
+  "baseline_b_static_only": {
+   "repairs": {},
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 493.8,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    }
+   ],
+   "detection": {
+    "findings": [
+     {
+      "finding_id": "7dd00e156283",
+      "file_path": "app/routers/money.py",
+      "function_name": "payment_webhook",
+      "call_chain": [
+       "app/routers/money.py:payment_webhook",
+       "app/services/webhooks.py:receive"
+      ],
+      "route": "/webhooks/payment",
+      "http_method": "POST",
+      "check_file": "app/services/webhooks.py",
+      "check_line": 9,
+      "guard_file": "app/services/webhooks.py",
+      "guard_line": 9,
+      "use_file": "app/services/webhooks.py",
+      "use_line": 12,
+      "shared_resource": "memory:_processed",
+      "bug_class": "async_shared_memory",
+      "pattern": "async_shared_memory",
+      "confidence": "high",
+      "guard_found": null,
+      "line_start": 9,
+      "line_end": 12,
+      "confirmed": false
+     },
+     {
+      "finding_id": "aea75a66baf2",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:stock",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 8,
+      "guard_file": "app/services/orders.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 13,
+      "confirmed": false
+     },
+     {
+      "finding_id": "6cf9a8c5083c",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 12,
+      "guard_file": null,
+      "guard_line": null,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 12,
+      "line_end": 13,
+      "confirmed": false
+     },
+     {
+      "finding_id": "5ee62a079055",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "buy_ticket",
+      "call_chain": [
+       "app/routers/catalog.py:buy_ticket",
+       "app/services/events.py:sell_ticket",
+       "app/repositories/events.py:tickets_left",
+       "app/repositories/events.py:issue_ticket"
+      ],
+      "route": "/events/tickets",
+      "http_method": "POST",
+      "check_file": "app/repositories/events.py",
+      "check_line": 8,
+      "guard_file": "app/services/events.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/events.py",
+      "use_line": 12,
+      "shared_resource": "events.tickets_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 12,
+      "confirmed": false
+     },
+     {
+      "finding_id": "e2b1b4d158b9",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "claim_voucher",
+      "call_chain": [
+       "app/routers/catalog.py:claim_voucher",
+       "app/services/campaigns.py:claim",
+       "app/repositories/campaigns.py:find",
+       "app/repositories/campaigns.py:record_claim"
+      ],
+      "route": "/campaigns/claim",
+      "http_method": "POST",
+      "check_file": "app/repositories/campaigns.py",
+      "check_line": 7,
+      "guard_file": "app/services/campaigns.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/campaigns.py",
+      "use_line": 11,
+      "shared_resource": "campaigns.vouchers_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": false
+     },
+     {
+      "finding_id": "5881d325c461",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 19,
+      "shared_resource": "rooms.guest",
+      "bug_class": "db_toctou",
+      "pattern": "duplicate_insert",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 19,
+      "confirmed": false
+     },
+     {
+      "finding_id": "8d70cbaa1718",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 18,
+      "shared_resource": "rooms.guest",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 18,
+      "confirmed": false
+     },
+     {
+      "finding_id": "ce1970e1e320",
+      "file_path": "app/routers/money.py",
+      "function_name": "withdraw_cash",
+      "call_chain": [
+       "app/routers/money.py:withdraw_cash",
+       "app/services/accounts.py:withdraw",
+       "app/repositories/accounts.py:balance",
+       "app/repositories/accounts.py:set_balance"
+      ],
+      "route": "/accounts/withdraw",
+      "http_method": "POST",
+      "check_file": "app/repositories/accounts.py",
+      "check_line": 8,
+      "guard_file": "app/services/accounts.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/accounts.py",
+      "use_line": 16,
+      "shared_resource": "accounts.balance",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 16,
+      "confirmed": false
+     },
+     {
+      "finding_id": "4a84bcbb8e3e",
+      "file_path": "app/routers/money.py",
+      "function_name": "refund_payment",
+      "call_chain": [
+       "app/routers/money.py:refund_payment",
+       "app/services/payments.py:refund",
+       "app/repositories/payments.py:total_refunded",
+       "app/repositories/payments.py:add_refund"
+      ],
+      "route": "/payments/refund",
+      "http_method": "POST",
+      "check_file": "app/repositories/payments.py",
+      "check_line": 12,
+      "guard_file": "app/services/payments.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/payments.py",
+      "use_line": 17,
+      "shared_resource": "refunds.amount",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 11,
+      "line_end": 17,
+      "confirmed": false
+     },
+     {
+      "finding_id": "7709a1ac6b8e",
+      "file_path": "app/routers/money.py",
+      "function_name": "approve_payout",
+      "call_chain": [
+       "app/routers/money.py:approve_payout",
+       "app/services/payouts.py:approve",
+       "app/repositories/payouts.py:find",
+       "app/repositories/payouts.py:pay"
+      ],
+      "route": "/payouts/approve",
+      "http_method": "POST",
+      "check_file": "app/repositories/payouts.py",
+      "check_line": 7,
+      "guard_file": "app/services/payouts.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/payouts.py",
+      "use_line": 11,
+      "shared_resource": "payouts.status",
+      "bug_class": "db_toctou",
+      "pattern": "single_use",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": false
+     },
+     {
+      "finding_id": "8bad2a197b2a",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "add_team_member",
+      "call_chain": [
+       "app/routers/workspace.py:add_team_member",
+       "app/services/teams.py:add_member",
+       "app/repositories/teams.py:member_count",
+       "app/repositories/teams.py:add_member"
+      ],
+      "route": "/teams/members",
+      "http_method": "POST",
+      "check_file": "app/repositories/teams.py",
+      "check_line": 13,
+      "guard_file": "app/services/teams.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/teams.py",
+      "use_line": 17,
+      "shared_resource": "team_members.team_id",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 10,
+      "line_end": 17,
+      "confirmed": false
+     },
+     {
+      "finding_id": "ee5e3a43bcaf",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "save_document",
+      "call_chain": [
+       "app/routers/workspace.py:save_document",
+       "app/services/documents.py:save",
+       "app/repositories/documents.py:find",
+       "app/repositories/documents.py:store"
+      ],
+      "route": "/documents/save",
+      "http_method": "POST",
+      "check_file": "app/repositories/documents.py",
+      "check_line": 7,
+      "guard_file": "app/services/documents.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/documents.py",
+      "use_line": 12,
+      "shared_resource": "documents.version",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 12,
+      "confirmed": false
+     }
+    ],
+    "proofs": {}
+   }
+  },
+  "baseline_c_naive_burst": {
+   "repairs": {},
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 34.0,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 33.5,
+     "sandbox_boot_ms": 1644.7,
+     "dynamic_ms": 431.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 35.5,
+     "sandbox_boot_ms": 1589.7,
+     "dynamic_ms": 427.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 46.1,
+     "sandbox_boot_ms": 1647.2,
+     "dynamic_ms": 418.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.4,
+     "sandbox_boot_ms": 1613.7,
+     "dynamic_ms": 436.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.2,
+     "sandbox_boot_ms": 1611.0,
+     "dynamic_ms": 425.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.8,
+     "sandbox_boot_ms": 1592.3,
+     "dynamic_ms": 420.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.0,
+     "sandbox_boot_ms": 1647.5,
+     "dynamic_ms": 435.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.0,
+     "sandbox_boot_ms": 1609.6,
+     "dynamic_ms": 427.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 37.0,
+     "sandbox_boot_ms": 1646.6,
+     "dynamic_ms": 444.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.6,
+     "sandbox_boot_ms": 1603.6,
+     "dynamic_ms": 432.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.7,
+     "sandbox_boot_ms": 1651.3,
+     "dynamic_ms": 461.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 37.3,
+     "sandbox_boot_ms": 1587.3,
+     "dynamic_ms": 431.0
+    }
+   ],
+   "detection": {
+    "findings": [
+     {
+      "finding_id": "7dd00e156283",
+      "file_path": "app/routers/money.py",
+      "function_name": "payment_webhook",
+      "call_chain": [
+       "app/routers/money.py:payment_webhook",
+       "app/services/webhooks.py:receive"
+      ],
+      "route": "/webhooks/payment",
+      "http_method": "POST",
+      "check_file": "app/services/webhooks.py",
+      "check_line": 9,
+      "guard_file": "app/services/webhooks.py",
+      "guard_line": 9,
+      "use_file": "app/services/webhooks.py",
+      "use_line": 12,
+      "shared_resource": "memory:_processed",
+      "bug_class": "async_shared_memory",
+      "pattern": "async_shared_memory",
+      "confidence": "high",
+      "guard_found": null,
+      "line_start": 9,
+      "line_end": 12,
+      "confirmed": true
+     },
+     {
+      "finding_id": "aea75a66baf2",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:stock",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 8,
+      "guard_file": "app/services/orders.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 13,
+      "confirmed": true
+     },
+     {
+      "finding_id": "6cf9a8c5083c",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 12,
+      "guard_file": null,
+      "guard_line": null,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 12,
+      "line_end": 13,
+      "confirmed": true
+     },
+     {
+      "finding_id": "5ee62a079055",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "buy_ticket",
+      "call_chain": [
+       "app/routers/catalog.py:buy_ticket",
+       "app/services/events.py:sell_ticket",
+       "app/repositories/events.py:tickets_left",
+       "app/repositories/events.py:issue_ticket"
+      ],
+      "route": "/events/tickets",
+      "http_method": "POST",
+      "check_file": "app/repositories/events.py",
+      "check_line": 8,
+      "guard_file": "app/services/events.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/events.py",
+      "use_line": 12,
+      "shared_resource": "events.tickets_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 12,
+      "confirmed": true
+     },
+     {
+      "finding_id": "e2b1b4d158b9",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "claim_voucher",
+      "call_chain": [
+       "app/routers/catalog.py:claim_voucher",
+       "app/services/campaigns.py:claim",
+       "app/repositories/campaigns.py:find",
+       "app/repositories/campaigns.py:record_claim"
+      ],
+      "route": "/campaigns/claim",
+      "http_method": "POST",
+      "check_file": "app/repositories/campaigns.py",
+      "check_line": 7,
+      "guard_file": "app/services/campaigns.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/campaigns.py",
+      "use_line": 11,
+      "shared_resource": "campaigns.vouchers_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": true
+     },
+     {
+      "finding_id": "5881d325c461",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 19,
+      "shared_resource": "rooms.guest",
+      "bug_class": "db_toctou",
+      "pattern": "duplicate_insert",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 19,
+      "confirmed": true
+     },
+     {
+      "finding_id": "8d70cbaa1718",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 18,
+      "shared_resource": "rooms.guest",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 18,
+      "confirmed": true
+     },
+     {
+      "finding_id": "ce1970e1e320",
+      "file_path": "app/routers/money.py",
+      "function_name": "withdraw_cash",
+      "call_chain": [
+       "app/routers/money.py:withdraw_cash",
+       "app/services/accounts.py:withdraw",
+       "app/repositories/accounts.py:balance",
+       "app/repositories/accounts.py:set_balance"
+      ],
+      "route": "/accounts/withdraw",
+      "http_method": "POST",
+      "check_file": "app/repositories/accounts.py",
+      "check_line": 8,
+      "guard_file": "app/services/accounts.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/accounts.py",
+      "use_line": 16,
+      "shared_resource": "accounts.balance",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 16,
+      "confirmed": true
+     },
+     {
+      "finding_id": "4a84bcbb8e3e",
+      "file_path": "app/routers/money.py",
+      "function_name": "refund_payment",
+      "call_chain": [
+       "app/routers/money.py:refund_payment",
+       "app/services/payments.py:refund",
+       "app/repositories/payments.py:total_refunded",
+       "app/repositories/payments.py:add_refund"
+      ],
+      "route": "/payments/refund",
+      "http_method": "POST",
+      "check_file": "app/repositories/payments.py",
+      "check_line": 12,
+      "guard_file": "app/services/payments.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/payments.py",
+      "use_line": 17,
+      "shared_resource": "refunds.amount",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 11,
+      "line_end": 17,
+      "confirmed": true
+     },
+     {
+      "finding_id": "7709a1ac6b8e",
+      "file_path": "app/routers/money.py",
+      "function_name": "approve_payout",
+      "call_chain": [
+       "app/routers/money.py:approve_payout",
+       "app/services/payouts.py:approve",
+       "app/repositories/payouts.py:find",
+       "app/repositories/payouts.py:pay"
+      ],
+      "route": "/payouts/approve",
+      "http_method": "POST",
+      "check_file": "app/repositories/payouts.py",
+      "check_line": 7,
+      "guard_file": "app/services/payouts.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/payouts.py",
+      "use_line": 11,
+      "shared_resource": "payouts.status",
+      "bug_class": "db_toctou",
+      "pattern": "single_use",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": true
+     },
+     {
+      "finding_id": "8bad2a197b2a",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "add_team_member",
+      "call_chain": [
+       "app/routers/workspace.py:add_team_member",
+       "app/services/teams.py:add_member",
+       "app/repositories/teams.py:member_count",
+       "app/repositories/teams.py:add_member"
+      ],
+      "route": "/teams/members",
+      "http_method": "POST",
+      "check_file": "app/repositories/teams.py",
+      "check_line": 13,
+      "guard_file": "app/services/teams.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/teams.py",
+      "use_line": 17,
+      "shared_resource": "team_members.team_id",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 10,
+      "line_end": 17,
+      "confirmed": true
+     },
+     {
+      "finding_id": "ee5e3a43bcaf",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "save_document",
+      "call_chain": [
+       "app/routers/workspace.py:save_document",
+       "app/services/documents.py:save",
+       "app/repositories/documents.py:find",
+       "app/repositories/documents.py:store"
+      ],
+      "route": "/documents/save",
+      "http_method": "POST",
+      "check_file": "app/repositories/documents.py",
+      "check_line": 7,
+      "guard_file": "app/services/documents.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/documents.py",
+      "use_line": 12,
+      "shared_resource": "documents.version",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 12,
+      "confirmed": true
+     }
+    ],
+    "proofs": {
+     "payment_webhook": {
+      "finding": {
+       "finding_id": "7dd00e156283",
+       "file_path": "app/routers/money.py",
+       "function_name": "payment_webhook",
+       "call_chain": [
+        "app/routers/money.py:payment_webhook",
+        "app/services/webhooks.py:receive"
+       ],
+       "route": "/webhooks/payment",
+       "http_method": "POST",
+       "check_file": "app/services/webhooks.py",
+       "check_line": 9,
+       "guard_file": "app/services/webhooks.py",
+       "guard_line": 9,
+       "use_file": "app/services/webhooks.py",
+       "use_line": 12,
+       "shared_resource": "memory:_processed",
+       "bug_class": "async_shared_memory",
+       "pattern": "async_shared_memory",
+       "confidence": "high",
+       "guard_found": null
+      },
+      "check_line": 9,
+      "guard_line": 9,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/money.py:payment_webhook",
+       "app/services/webhooks.py:receive"
+      ],
+      "check_snippet": "if event_id in _processed:",
+      "guard_snippet": "if event_id in _processed:",
+      "use_snippet": "_processed.add(event_id)",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "memory:_processed, credit_entries stays consistent: 1 violating row(s)",
+      "expected_state": "memory:_processed, credit_entries stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "credit_entries=2"
+        ]
+       ],
+       "violations": [
+        "memory:_processed, credit_entries stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"status\":\"processed\"}",
+        "{\"status\":\"duplicate\"}",
+        "{\"status\":\"duplicate\"}"
+       ]
+      },
+      "state_diff": {
+       "credit_entries": {
+        "rows": [
+         0,
+         2
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 2,
+          "account_id": 1,
+          "amount": 10
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "asyncio_lock",
+        "cost": "serialises the section inside one process only; a second worker or replica has its own memory, so state shared across processes needs the database or Redis instead",
+        "prefer_when": "the state lives in process memory and the app runs one worker",
+        "needs_migration": false,
+        "remediation": "asyncio_lock",
+        "latency": "requests for the same key wait; one lock for every key would make all of them wait",
+        "example": "LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)\n\nasync with LOCKS[key]:\n    ...  # read, await and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await _processed.scalar(\n    select(Model).where(Model.id == model_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await _processed.execute(\n    update(Model)\n    .where(Model.id == model_id, Model.memory:_processed == value_read)\n    .values(memory:_processed=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "checkout": {
+      "finding": {
+       "finding_id": "aea75a66baf2",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "checkout",
+       "call_chain": [
+        "app/routers/catalog.py:checkout",
+        "app/services/orders.py:place",
+        "app/repositories/products.py:stock",
+        "app/repositories/products.py:take"
+       ],
+       "route": "/orders/checkout",
+       "http_method": "POST",
+       "check_file": "app/repositories/products.py",
+       "check_line": 8,
+       "guard_file": "app/services/orders.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/products.py",
+       "use_line": 13,
+       "shared_resource": "products.stock",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 9,
+      "use_line": 13,
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:stock",
+       "app/repositories/products.py:take"
+      ],
+      "check_snippet": "return await session.scalar(select(Product.stock).where(Product.id == product_id)) or 0",
+      "guard_snippet": "if await products.stock(session, product_id) < qty:",
+      "use_snippet": "product.stock = product.stock - qty",
+      "http_status_counts": {
+       "200": 12,
+       "409": 33
+      },
+      "violated_invariant": "products.stock stays consistent: 1 violating row(s)",
+      "expected_state": "products.stock stays consistent",
+      "actual_state": {
+       "successes": 4,
+       "violating_rows": [
+        [
+         "orders of product 1=4"
+        ]
+       ],
+       "violations": [
+        "products.stock stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"ordered\":2}",
+        "{\"detail\":\"product 1 is out of stock\"}",
+        "{\"detail\":\"product 1 is out of stock\"}"
+       ]
+      },
+      "state_diff": {
+       "order_lines": {
+        "rows": [
+         0,
+         8
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 2,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 3,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 4,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 5,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 6,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 7,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 8,
+          "product_id": 2,
+          "qty": 1
+         }
+        ]
+       },
+       "products": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "stock": 1
+         },
+         {
+          "id": 2,
+          "stock": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "stock": 0
+         },
+         {
+          "id": 2,
+          "stock": -3
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Product).where(Product.id == product_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Product)\n    .where(Product.id == product_id, Product.stock >= qty)\n    .values(stock=Product.stock - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "buy_ticket": {
+      "finding": {
+       "finding_id": "5ee62a079055",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "buy_ticket",
+       "call_chain": [
+        "app/routers/catalog.py:buy_ticket",
+        "app/services/events.py:sell_ticket",
+        "app/repositories/events.py:tickets_left",
+        "app/repositories/events.py:issue_ticket"
+       ],
+       "route": "/events/tickets",
+       "http_method": "POST",
+       "check_file": "app/repositories/events.py",
+       "check_line": 8,
+       "guard_file": "app/services/events.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/events.py",
+       "use_line": 12,
+       "shared_resource": "events.tickets_left",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 11,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/catalog.py:buy_ticket",
+       "app/services/events.py:sell_ticket",
+       "app/repositories/events.py:tickets_left",
+       "app/repositories/events.py:issue_ticket"
+      ],
+      "check_snippet": "return await session.scalar(select(Event.tickets_left).where(Event.id == event_id))",
+      "guard_snippet": "if left < 1:",
+      "use_snippet": "await session.execute(\n        update(Event).where(Event.id == event_id).values(tickets_left=Event.tickets_left - 1)\n    )",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "events.tickets_left stays consistent: 1 violating row(s)",
+      "expected_state": "events.tickets_left stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "tickets_left=-2"
+        ]
+       ],
+       "violations": [
+        "events.tickets_left stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"event_id\":1}",
+        "{\"detail\":\"sold out\"}",
+        "{\"detail\":\"sold out\"}"
+       ]
+      },
+      "state_diff": {
+       "events": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "tickets_left": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "tickets_left": -2
+         }
+        ]
+       },
+       "tickets": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "event_id": 1
+         },
+         {
+          "id": 2,
+          "event_id": 1
+         },
+         {
+          "id": 3,
+          "event_id": 1
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Event).where(Event.id == event_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Event)\n    .where(Event.id == event_id, Event.tickets_left >= qty)\n    .values(tickets_left=Event.tickets_left - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "claim_voucher": {
+      "finding": {
+       "finding_id": "e2b1b4d158b9",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "claim_voucher",
+       "call_chain": [
+        "app/routers/catalog.py:claim_voucher",
+        "app/services/campaigns.py:claim",
+        "app/repositories/campaigns.py:find",
+        "app/repositories/campaigns.py:record_claim"
+       ],
+       "route": "/campaigns/claim",
+       "http_method": "POST",
+       "check_file": "app/repositories/campaigns.py",
+       "check_line": 7,
+       "guard_file": "app/services/campaigns.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/campaigns.py",
+       "use_line": 11,
+       "shared_resource": "campaigns.vouchers_left",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 11,
+      "use_line": 11,
+      "call_chain": [
+       "app/routers/catalog.py:claim_voucher",
+       "app/services/campaigns.py:claim",
+       "app/repositories/campaigns.py:find",
+       "app/repositories/campaigns.py:record_claim"
+      ],
+      "check_snippet": "return await session.get_one(Campaign, campaign_id)",
+      "guard_snippet": "if campaign.vouchers_left < 1:",
+      "use_snippet": "campaign.vouchers_left = campaign.vouchers_left - 1",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "campaigns.vouchers_left stays consistent: 1 violating row(s)",
+      "expected_state": "campaigns.vouchers_left stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "voucher_claims=3"
+        ]
+       ],
+       "violations": [
+        "campaigns.vouchers_left stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"campaign_id\":1}",
+        "{\"detail\":\"no vouchers left\"}",
+        "{\"detail\":\"no vouchers left\"}"
+       ]
+      },
+      "state_diff": {
+       "campaigns": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "vouchers_left": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "vouchers_left": 0
+         }
+        ]
+       },
+       "voucher_claims": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "campaign_id": 1,
+          "user_id": 15
+         },
+         {
+          "id": 2,
+          "campaign_id": 1,
+          "user_id": 1
+         },
+         {
+          "id": 3,
+          "campaign_id": 1,
+          "user_id": 4
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Campaign).where(Campaign.id == campaign_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Campaign)\n    .where(Campaign.id == campaign_id, Campaign.vouchers_left >= qty)\n    .values(vouchers_left=Campaign.vouchers_left - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "book_room": {
+      "finding": {
+       "finding_id": "5881d325c461",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "book_room",
+       "call_chain": [
+        "app/routers/catalog.py:book_room",
+        "app/services/rooms.py:book",
+        "app/repositories/rooms.py:lock",
+        "app/repositories/rooms.py:assign"
+       ],
+       "route": "/rooms/book",
+       "http_method": "POST",
+       "check_file": "app/repositories/rooms.py",
+       "check_line": 8,
+       "guard_file": "app/services/rooms.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/rooms.py",
+       "use_line": 19,
+       "shared_resource": "rooms.guest",
+       "bug_class": "db_toctou",
+       "pattern": "duplicate_insert",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 10,
+      "use_line": 19,
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "check_snippet": "result = await session.execute(select(Room).where(Room.id == room_id).with_for_update())",
+      "guard_snippet": "if room.guest is not None:",
+      "use_snippet": "session.add(RoomBooking(room_id=room.id, guest=guest))",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "rooms.guest stays consistent: 1 violating row(s)",
+      "expected_state": "rooms.guest stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "room_bookings=3"
+        ]
+       ],
+       "violations": [
+        "rooms.guest stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"room_id\":1}",
+        "{\"detail\":\"room is taken\"}",
+        "{\"detail\":\"room is taken\"}"
+       ]
+      },
+      "state_diff": {
+       "room_bookings": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "room_id": 1,
+          "guest": "guest 15"
+         },
+         {
+          "id": 2,
+          "room_id": 1,
+          "guest": "guest 1"
+         },
+         {
+          "id": 3,
+          "room_id": 1,
+          "guest": "guest 4"
+         }
+        ]
+       },
+       "rooms": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "guest": null,
+          "views": 0
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "guest": "guest 4",
+          "views": 15
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "insert_on_conflict",
+        "cost": "needs a unique index, which is a migration, and existing duplicates must be cleaned before the index can be built",
+        "prefer_when": "the rule is 'at most one row per key'",
+        "needs_migration": true,
+        "remediation": "db_unique_constraint",
+        "latency": "one index lookup per insert; only inserts of the same key wait",
+        "example": "# with UniqueConstraint(...) on the table\ntry:\n    session.add(row)\n    await session.commit()\nexcept IntegrityError:\n    await session.rollback()\n    raise HTTPException(409) from None"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Room).where(Room.id == room_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Room)\n    .where(Room.id == room_id, Room.guest == value_read)\n    .values(guest=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "withdraw_cash": {
+      "finding": {
+       "finding_id": "ce1970e1e320",
+       "file_path": "app/routers/money.py",
+       "function_name": "withdraw_cash",
+       "call_chain": [
+        "app/routers/money.py:withdraw_cash",
+        "app/services/accounts.py:withdraw",
+        "app/repositories/accounts.py:balance",
+        "app/repositories/accounts.py:set_balance"
+       ],
+       "route": "/accounts/withdraw",
+       "http_method": "POST",
+       "check_file": "app/repositories/accounts.py",
+       "check_line": 8,
+       "guard_file": "app/services/accounts.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/accounts.py",
+       "use_line": 16,
+       "shared_resource": "accounts.balance",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 10,
+      "use_line": 16,
+      "call_chain": [
+       "app/routers/money.py:withdraw_cash",
+       "app/services/accounts.py:withdraw",
+       "app/repositories/accounts.py:balance",
+       "app/repositories/accounts.py:set_balance"
+      ],
+      "check_snippet": "return await session.scalar(select(Account.balance).where(Account.id == account_id)) or 0",
+      "guard_snippet": "if balance < amount:",
+      "use_snippet": "await session.execute(update(Account).where(Account.id == account_id).values(balance=balance))",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "accounts.balance stays consistent: 1 violating row(s)",
+      "expected_state": "accounts.balance stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "balance=40 recorded=180"
+        ]
+       ],
+       "violations": [
+        "accounts.balance stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"balance\":40}",
+        "{\"detail\":\"insufficient funds\"}",
+        "{\"detail\":\"insufficient funds\"}"
+       ]
+      },
+      "state_diff": {
+       "accounts": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "balance": 100
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "balance": 40
+         }
+        ]
+       },
+       "ledger_entries": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 2,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 3,
+          "account_id": 1,
+          "amount": 60
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Account).where(Account.id == account_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Account)\n    .where(Account.id == account_id, Account.balance >= amount)\n    .values(balance=Account.balance - amount)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "refund_payment": {
+      "finding": {
+       "finding_id": "4a84bcbb8e3e",
+       "file_path": "app/routers/money.py",
+       "function_name": "refund_payment",
+       "call_chain": [
+        "app/routers/money.py:refund_payment",
+        "app/services/payments.py:refund",
+        "app/repositories/payments.py:total_refunded",
+        "app/repositories/payments.py:add_refund"
+       ],
+       "route": "/payments/refund",
+       "http_method": "POST",
+       "check_file": "app/repositories/payments.py",
+       "check_line": 12,
+       "guard_file": "app/services/payments.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/payments.py",
+       "use_line": 17,
+       "shared_resource": "refunds.amount",
+       "bug_class": "db_toctou",
+       "pattern": "aggregate_limit",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 12,
+      "guard_line": 11,
+      "use_line": 17,
+      "call_chain": [
+       "app/routers/money.py:refund_payment",
+       "app/services/payments.py:refund",
+       "app/repositories/payments.py:total_refunded",
+       "app/repositories/payments.py:add_refund"
+      ],
+      "check_snippet": "total = select(func.coalesce(func.sum(Refund.amount), 0))",
+      "guard_snippet": "if refunded + amount > paid:",
+      "use_snippet": "session.add(Refund(payment_id=payment_id, amount=amount))",
+      "http_status_counts": {
+       "200": 6,
+       "409": 39
+      },
+      "violated_invariant": "refunds (sum per payment) stays consistent: 1 violating row(s)",
+      "expected_state": "refunds (sum per payment) stays consistent",
+      "actual_state": {
+       "successes": 2,
+       "violating_rows": [
+        [
+         "refunded=120"
+        ]
+       ],
+       "violations": [
+        "refunds (sum per payment) stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"refunded\":60}",
+        "{\"detail\":\"refund exceeds the payment\"}",
+        "{\"detail\":\"refund exceeds the payment\"}"
+       ]
+      },
+      "state_diff": {
+       "refunds": {
+        "rows": [
+         0,
+         2
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "payment_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 2,
+          "payment_id": 1,
+          "amount": 60
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "advisory_lock",
+        "cost": "serialises every request for the same key, including ones that would not have conflicted, and every handler must agree on the key",
+        "prefer_when": "the rule spans several rows and no single row can carry the lock",
+        "needs_migration": false,
+        "remediation": "advisory_lock",
+        "latency": "one extra round trip, and same-key requests wait for the whole transaction",
+        "example": "await session.execute(\n    select(func.pg_advisory_xact_lock(func.hashtext(\":amount:\" + str(refund_id))))\n)\n# read, check and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Refund).where(Refund.id == refund_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Refund)\n    .where(Refund.id == refund_id, Refund.amount == value_read)\n    .values(amount=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "approve_payout": {
+      "finding": {
+       "finding_id": "7709a1ac6b8e",
+       "file_path": "app/routers/money.py",
+       "function_name": "approve_payout",
+       "call_chain": [
+        "app/routers/money.py:approve_payout",
+        "app/services/payouts.py:approve",
+        "app/repositories/payouts.py:find",
+        "app/repositories/payouts.py:pay"
+       ],
+       "route": "/payouts/approve",
+       "http_method": "POST",
+       "check_file": "app/repositories/payouts.py",
+       "check_line": 7,
+       "guard_file": "app/services/payouts.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/payouts.py",
+       "use_line": 11,
+       "shared_resource": "payouts.status",
+       "bug_class": "db_toctou",
+       "pattern": "single_use",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 9,
+      "use_line": 11,
+      "call_chain": [
+       "app/routers/money.py:approve_payout",
+       "app/services/payouts.py:approve",
+       "app/repositories/payouts.py:find",
+       "app/repositories/payouts.py:pay"
+      ],
+      "check_snippet": "return await session.get_one(Payout, payout_id)",
+      "guard_snippet": "if not payout.is_open:",
+      "use_snippet": "payout.status = \"paid\"",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "payouts.status stays consistent: 1 violating row(s)",
+      "expected_state": "payouts.status stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "bank_transfers=3"
+        ]
+       ],
+       "violations": [
+        "payouts.status stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"status\":\"paid\"}",
+        "{\"detail\":\"payout is already paid\"}",
+        "{\"detail\":\"payout is already paid\"}"
+       ]
+      },
+      "state_diff": {
+       "bank_transfers": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 2,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 3,
+          "payout_id": 1,
+          "amount": 50
+         }
+        ]
+       },
+       "payouts": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "amount": 50,
+          "status": "pending"
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "amount": 50,
+          "status": "paid"
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Payout)\n    .where(Payout.id == payout_id, Payout.status == value_read)\n    .values(status=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Payout).where(Payout.id == payout_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "add_team_member": {
+      "finding": {
+       "finding_id": "8bad2a197b2a",
+       "file_path": "app/routers/workspace.py",
+       "function_name": "add_team_member",
+       "call_chain": [
+        "app/routers/workspace.py:add_team_member",
+        "app/services/teams.py:add_member",
+        "app/repositories/teams.py:member_count",
+        "app/repositories/teams.py:add_member"
+       ],
+       "route": "/teams/members",
+       "http_method": "POST",
+       "check_file": "app/repositories/teams.py",
+       "check_line": 13,
+       "guard_file": "app/services/teams.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/teams.py",
+       "use_line": 17,
+       "shared_resource": "team_members.team_id",
+       "bug_class": "db_toctou",
+       "pattern": "aggregate_limit",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 13,
+      "guard_line": 10,
+      "use_line": 17,
+      "call_chain": [
+       "app/routers/workspace.py:add_team_member",
+       "app/services/teams.py:add_member",
+       "app/repositories/teams.py:member_count",
+       "app/repositories/teams.py:add_member"
+      ],
+      "check_snippet": "return await session.scalar(members)",
+      "guard_snippet": "if await teams.member_count(session, team_id) >= team.seats:",
+      "use_snippet": "session.add(TeamMember(team_id=team_id, email=email))",
+      "http_status_counts": {
+       "200": 10,
+       "409": 35
+      },
+      "violated_invariant": "team_members (count per team) stays consistent: 1 violating row(s)",
+      "expected_state": "team_members (count per team) stays consistent",
+      "actual_state": {
+       "successes": 4,
+       "violating_rows": [
+        [
+         "team_members=4"
+        ]
+       ],
+       "violations": [
+        "team_members (count per team) stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"email\":\"user1@example.com\"}",
+        "{\"detail\":\"team is full\"}",
+        "{\"detail\":\"team is full\"}"
+       ]
+      },
+      "state_diff": {
+       "team_members": {
+        "rows": [
+         0,
+         4
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "team_id": 1,
+          "email": "user15@example.com"
+         },
+         {
+          "id": 2,
+          "team_id": 1,
+          "email": "user1@example.com"
+         },
+         {
+          "id": 3,
+          "team_id": 1,
+          "email": "user4@example.com"
+         },
+         {
+          "id": 4,
+          "team_id": 1,
+          "email": "user7@example.com"
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "advisory_lock",
+        "cost": "serialises every request for the same key, including ones that would not have conflicted, and every handler must agree on the key",
+        "prefer_when": "the rule spans several rows and no single row can carry the lock",
+        "needs_migration": false,
+        "remediation": "advisory_lock",
+        "latency": "one extra round trip, and same-key requests wait for the whole transaction",
+        "example": "await session.execute(\n    select(func.pg_advisory_xact_lock(func.hashtext(\":team_id:\" + str(teammember_id))))\n)\n# read, check and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(TeamMember).where(TeamMember.id == teammember_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(TeamMember)\n    .where(TeamMember.id == teammember_id, TeamMember.team_id == value_read)\n    .values(team_id=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "save_document": {
+      "finding": {
+       "finding_id": "ee5e3a43bcaf",
+       "file_path": "app/routers/workspace.py",
+       "function_name": "save_document",
+       "call_chain": [
+        "app/routers/workspace.py:save_document",
+        "app/services/documents.py:save",
+        "app/repositories/documents.py:find",
+        "app/repositories/documents.py:store"
+       ],
+       "route": "/documents/save",
+       "http_method": "POST",
+       "check_file": "app/repositories/documents.py",
+       "check_line": 7,
+       "guard_file": "app/services/documents.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/documents.py",
+       "use_line": 12,
+       "shared_resource": "documents.version",
+       "bug_class": "lost_update",
+       "pattern": "lost_update",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 9,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/workspace.py:save_document",
+       "app/services/documents.py:save",
+       "app/repositories/documents.py:find",
+       "app/repositories/documents.py:store"
+      ],
+      "check_snippet": "return await session.get_one(Document, document_id)",
+      "guard_snippet": "if document.version != version:",
+      "use_snippet": "document.version = document.version + 1",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "documents.version, documents.body stays consistent: 1 violating row(s)",
+      "expected_state": "documents.version, documents.body stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "document_revisions=3"
+        ]
+       ],
+       "violations": [
+        "documents.version, documents.body stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"version\":2}",
+        "{\"detail\":\"the document changed, reload it\"}",
+        "{\"detail\":\"the document changed, reload it\"}"
+       ]
+      },
+      "state_diff": {
+       "document_revisions": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "document_id": 1,
+          "body": "text 15"
+         },
+         {
+          "id": 2,
+          "document_id": 1,
+          "body": "text 1"
+         },
+         {
+          "id": 3,
+          "document_id": 1,
+          "body": "text 4"
+         }
+        ]
+       },
+       "documents": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "body": "draft",
+          "version": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "body": "text 4",
+          "version": 2
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Document).where(Document.id == document_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Document)\n    .where(Document.id == document_id, Document.version == value_read)\n    .values(version=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     }
+    }
+   }
+  },
+  "full_system": {
+   "repairs": {},
+   "timings": [
+    {
+     "tool": "analyze_handler",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 52.900000000000006,
+     "sandbox_boot_ms": null,
+     "dynamic_ms": null
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 37.4,
+     "sandbox_boot_ms": 1663.5,
+     "dynamic_ms": 576.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 46.7,
+     "sandbox_boot_ms": 1608.6,
+     "dynamic_ms": 3321.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.7,
+     "sandbox_boot_ms": 1634.1,
+     "dynamic_ms": 2987.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 36.8,
+     "sandbox_boot_ms": 1580.4,
+     "dynamic_ms": 568.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 40.3,
+     "sandbox_boot_ms": 1619.6,
+     "dynamic_ms": 3072.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.7,
+     "sandbox_boot_ms": 1608.6,
+     "dynamic_ms": 1439.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.7,
+     "sandbox_boot_ms": 1665.2,
+     "dynamic_ms": 1804.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.2,
+     "sandbox_boot_ms": 1617.6,
+     "dynamic_ms": 3188.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.7,
+     "sandbox_boot_ms": 1621.4,
+     "dynamic_ms": 979.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 45.1,
+     "sandbox_boot_ms": 1612.7,
+     "dynamic_ms": 2988.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 44.7,
+     "sandbox_boot_ms": 1618.6,
+     "dynamic_ms": 601.0
+    },
+    {
+     "tool": "verify_finding",
+     "upload_ms": null,
+     "delta_sync_ms": null,
+     "static_ms": 46.3,
+     "sandbox_boot_ms": 1607.9,
+     "dynamic_ms": 3132.0
+    }
+   ],
+   "detection": {
+    "findings": [
+     {
+      "finding_id": "7dd00e156283",
+      "file_path": "app/routers/money.py",
+      "function_name": "payment_webhook",
+      "call_chain": [
+       "app/routers/money.py:payment_webhook",
+       "app/services/webhooks.py:receive"
+      ],
+      "route": "/webhooks/payment",
+      "http_method": "POST",
+      "check_file": "app/services/webhooks.py",
+      "check_line": 9,
+      "guard_file": "app/services/webhooks.py",
+      "guard_line": 9,
+      "use_file": "app/services/webhooks.py",
+      "use_line": 12,
+      "shared_resource": "memory:_processed",
+      "bug_class": "async_shared_memory",
+      "pattern": "async_shared_memory",
+      "confidence": "high",
+      "guard_found": null,
+      "line_start": 9,
+      "line_end": 12,
+      "confirmed": true
+     },
+     {
+      "finding_id": "aea75a66baf2",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:stock",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 8,
+      "guard_file": "app/services/orders.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 13,
+      "confirmed": true
+     },
+     {
+      "finding_id": "6cf9a8c5083c",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "checkout",
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:take"
+      ],
+      "route": "/orders/checkout",
+      "http_method": "POST",
+      "check_file": "app/repositories/products.py",
+      "check_line": 12,
+      "guard_file": null,
+      "guard_line": null,
+      "use_file": "app/repositories/products.py",
+      "use_line": 13,
+      "shared_resource": "products.stock",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 12,
+      "line_end": 13,
+      "confirmed": true
+     },
+     {
+      "finding_id": "5ee62a079055",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "buy_ticket",
+      "call_chain": [
+       "app/routers/catalog.py:buy_ticket",
+       "app/services/events.py:sell_ticket",
+       "app/repositories/events.py:tickets_left",
+       "app/repositories/events.py:issue_ticket"
+      ],
+      "route": "/events/tickets",
+      "http_method": "POST",
+      "check_file": "app/repositories/events.py",
+      "check_line": 8,
+      "guard_file": "app/services/events.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/events.py",
+      "use_line": 12,
+      "shared_resource": "events.tickets_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 12,
+      "confirmed": true
+     },
+     {
+      "finding_id": "e2b1b4d158b9",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "claim_voucher",
+      "call_chain": [
+       "app/routers/catalog.py:claim_voucher",
+       "app/services/campaigns.py:claim",
+       "app/repositories/campaigns.py:find",
+       "app/repositories/campaigns.py:record_claim"
+      ],
+      "route": "/campaigns/claim",
+      "http_method": "POST",
+      "check_file": "app/repositories/campaigns.py",
+      "check_line": 7,
+      "guard_file": "app/services/campaigns.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/campaigns.py",
+      "use_line": 11,
+      "shared_resource": "campaigns.vouchers_left",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": true
+     },
+     {
+      "finding_id": "5881d325c461",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 19,
+      "shared_resource": "rooms.guest",
+      "bug_class": "db_toctou",
+      "pattern": "duplicate_insert",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 19,
+      "confirmed": true
+     },
+     {
+      "finding_id": "8d70cbaa1718",
+      "file_path": "app/routers/catalog.py",
+      "function_name": "book_room",
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "route": "/rooms/book",
+      "http_method": "POST",
+      "check_file": "app/repositories/rooms.py",
+      "check_line": 8,
+      "guard_file": "app/services/rooms.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/rooms.py",
+      "use_line": 18,
+      "shared_resource": "rooms.guest",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 18,
+      "confirmed": true
+     },
+     {
+      "finding_id": "ce1970e1e320",
+      "file_path": "app/routers/money.py",
+      "function_name": "withdraw_cash",
+      "call_chain": [
+       "app/routers/money.py:withdraw_cash",
+       "app/services/accounts.py:withdraw",
+       "app/repositories/accounts.py:balance",
+       "app/repositories/accounts.py:set_balance"
+      ],
+      "route": "/accounts/withdraw",
+      "http_method": "POST",
+      "check_file": "app/repositories/accounts.py",
+      "check_line": 8,
+      "guard_file": "app/services/accounts.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/accounts.py",
+      "use_line": 16,
+      "shared_resource": "accounts.balance",
+      "bug_class": "db_toctou",
+      "pattern": "oversell",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 8,
+      "line_end": 16,
+      "confirmed": true
+     },
+     {
+      "finding_id": "4a84bcbb8e3e",
+      "file_path": "app/routers/money.py",
+      "function_name": "refund_payment",
+      "call_chain": [
+       "app/routers/money.py:refund_payment",
+       "app/services/payments.py:refund",
+       "app/repositories/payments.py:total_refunded",
+       "app/repositories/payments.py:add_refund"
+      ],
+      "route": "/payments/refund",
+      "http_method": "POST",
+      "check_file": "app/repositories/payments.py",
+      "check_line": 12,
+      "guard_file": "app/services/payments.py",
+      "guard_line": 11,
+      "use_file": "app/repositories/payments.py",
+      "use_line": 17,
+      "shared_resource": "refunds.amount",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 11,
+      "line_end": 17,
+      "confirmed": true
+     },
+     {
+      "finding_id": "7709a1ac6b8e",
+      "file_path": "app/routers/money.py",
+      "function_name": "approve_payout",
+      "call_chain": [
+       "app/routers/money.py:approve_payout",
+       "app/services/payouts.py:approve",
+       "app/repositories/payouts.py:find",
+       "app/repositories/payouts.py:pay"
+      ],
+      "route": "/payouts/approve",
+      "http_method": "POST",
+      "check_file": "app/repositories/payouts.py",
+      "check_line": 7,
+      "guard_file": "app/services/payouts.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/payouts.py",
+      "use_line": 11,
+      "shared_resource": "payouts.status",
+      "bug_class": "db_toctou",
+      "pattern": "single_use",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 11,
+      "confirmed": true
+     },
+     {
+      "finding_id": "8bad2a197b2a",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "add_team_member",
+      "call_chain": [
+       "app/routers/workspace.py:add_team_member",
+       "app/services/teams.py:add_member",
+       "app/repositories/teams.py:member_count",
+       "app/repositories/teams.py:add_member"
+      ],
+      "route": "/teams/members",
+      "http_method": "POST",
+      "check_file": "app/repositories/teams.py",
+      "check_line": 13,
+      "guard_file": "app/services/teams.py",
+      "guard_line": 10,
+      "use_file": "app/repositories/teams.py",
+      "use_line": 17,
+      "shared_resource": "team_members.team_id",
+      "bug_class": "db_toctou",
+      "pattern": "aggregate_limit",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 10,
+      "line_end": 17,
+      "confirmed": true
+     },
+     {
+      "finding_id": "ee5e3a43bcaf",
+      "file_path": "app/routers/workspace.py",
+      "function_name": "save_document",
+      "call_chain": [
+       "app/routers/workspace.py:save_document",
+       "app/services/documents.py:save",
+       "app/repositories/documents.py:find",
+       "app/repositories/documents.py:store"
+      ],
+      "route": "/documents/save",
+      "http_method": "POST",
+      "check_file": "app/repositories/documents.py",
+      "check_line": 7,
+      "guard_file": "app/services/documents.py",
+      "guard_line": 9,
+      "use_file": "app/repositories/documents.py",
+      "use_line": 12,
+      "shared_resource": "documents.version",
+      "bug_class": "lost_update",
+      "pattern": "lost_update",
+      "confidence": "medium",
+      "guard_found": null,
+      "line_start": 7,
+      "line_end": 12,
+      "confirmed": true
+     }
+    ],
+    "proofs": {
+     "payment_webhook": {
+      "finding": {
+       "finding_id": "7dd00e156283",
+       "file_path": "app/routers/money.py",
+       "function_name": "payment_webhook",
+       "call_chain": [
+        "app/routers/money.py:payment_webhook",
+        "app/services/webhooks.py:receive"
+       ],
+       "route": "/webhooks/payment",
+       "http_method": "POST",
+       "check_file": "app/services/webhooks.py",
+       "check_line": 9,
+       "guard_file": "app/services/webhooks.py",
+       "guard_line": 9,
+       "use_file": "app/services/webhooks.py",
+       "use_line": 12,
+       "shared_resource": "memory:_processed",
+       "bug_class": "async_shared_memory",
+       "pattern": "async_shared_memory",
+       "confidence": "high",
+       "guard_found": null
+      },
+      "check_line": 9,
+      "guard_line": 9,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/money.py:payment_webhook",
+       "app/services/webhooks.py:receive"
+      ],
+      "check_snippet": "if event_id in _processed:",
+      "guard_snippet": "if event_id in _processed:",
+      "use_snippet": "_processed.add(event_id)",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "memory:_processed, credit_entries stays consistent: 1 violating row(s)",
+      "expected_state": "memory:_processed, credit_entries stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "credit_entries=15"
+        ]
+       ],
+       "violations": [
+        "memory:_processed, credit_entries stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"status\":\"processed\"}",
+        "{\"status\":\"processed\"}",
+        "{\"status\":\"processed\"}"
+       ]
+      },
+      "state_diff": {
+       "credit_entries": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 2,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 3,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 4,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 5,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 6,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 7,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 8,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 9,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 10,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 11,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 12,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 13,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 14,
+          "account_id": 1,
+          "amount": 10
+         },
+         {
+          "id": 15,
+          "account_id": 1,
+          "amount": 10
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "asyncio_lock",
+        "cost": "serialises the section inside one process only; a second worker or replica has its own memory, so state shared across processes needs the database or Redis instead",
+        "prefer_when": "the state lives in process memory and the app runs one worker",
+        "needs_migration": false,
+        "remediation": "asyncio_lock",
+        "latency": "requests for the same key wait; one lock for every key would make all of them wait",
+        "example": "LOCKS: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)\n\nasync with LOCKS[key]:\n    ...  # read, await and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await _processed.scalar(\n    select(Model).where(Model.id == model_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await _processed.execute(\n    update(Model)\n    .where(Model.id == model_id, Model.memory:_processed == value_read)\n    .values(memory:_processed=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "checkout": {
+      "finding": {
+       "finding_id": "aea75a66baf2",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "checkout",
+       "call_chain": [
+        "app/routers/catalog.py:checkout",
+        "app/services/orders.py:place",
+        "app/repositories/products.py:stock",
+        "app/repositories/products.py:take"
+       ],
+       "route": "/orders/checkout",
+       "http_method": "POST",
+       "check_file": "app/repositories/products.py",
+       "check_line": 8,
+       "guard_file": "app/services/orders.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/products.py",
+       "use_line": 13,
+       "shared_resource": "products.stock",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 9,
+      "use_line": 13,
+      "call_chain": [
+       "app/routers/catalog.py:checkout",
+       "app/services/orders.py:place",
+       "app/repositories/products.py:stock",
+       "app/repositories/products.py:take"
+      ],
+      "check_snippet": "return await session.scalar(select(Product.stock).where(Product.id == product_id)) or 0",
+      "guard_snippet": "if await products.stock(session, product_id) < qty:",
+      "use_snippet": "product.stock = product.stock - qty",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "products.stock stays consistent: 1 violating row(s)",
+      "expected_state": "products.stock stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "orders of product 1=15"
+        ]
+       ],
+       "violations": [
+        "products.stock stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"ordered\":2}",
+        "{\"ordered\":2}",
+        "{\"ordered\":2}"
+       ]
+      },
+      "state_diff": {
+       "order_lines": {
+        "rows": [
+         0,
+         30
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 2,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 3,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 4,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 5,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 6,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 7,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 8,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 9,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 10,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 11,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 12,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 13,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 14,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 15,
+          "product_id": 1,
+          "qty": 1
+         },
+         {
+          "id": 16,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 17,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 18,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 19,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 20,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 21,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 22,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 23,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 24,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 25,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 26,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 27,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 28,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 29,
+          "product_id": 2,
+          "qty": 1
+         },
+         {
+          "id": 30,
+          "product_id": 2,
+          "qty": 1
+         }
+        ]
+       },
+       "products": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "stock": 1
+         },
+         {
+          "id": 2,
+          "stock": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "stock": 0
+         },
+         {
+          "id": 2,
+          "stock": -14
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Product).where(Product.id == product_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Product)\n    .where(Product.id == product_id, Product.stock >= qty)\n    .values(stock=Product.stock - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "buy_ticket": {
+      "finding": {
+       "finding_id": "5ee62a079055",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "buy_ticket",
+       "call_chain": [
+        "app/routers/catalog.py:buy_ticket",
+        "app/services/events.py:sell_ticket",
+        "app/repositories/events.py:tickets_left",
+        "app/repositories/events.py:issue_ticket"
+       ],
+       "route": "/events/tickets",
+       "http_method": "POST",
+       "check_file": "app/repositories/events.py",
+       "check_line": 8,
+       "guard_file": "app/services/events.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/events.py",
+       "use_line": 12,
+       "shared_resource": "events.tickets_left",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 11,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/catalog.py:buy_ticket",
+       "app/services/events.py:sell_ticket",
+       "app/repositories/events.py:tickets_left",
+       "app/repositories/events.py:issue_ticket"
+      ],
+      "check_snippet": "return await session.scalar(select(Event.tickets_left).where(Event.id == event_id))",
+      "guard_snippet": "if left < 1:",
+      "use_snippet": "await session.execute(\n        update(Event).where(Event.id == event_id).values(tickets_left=Event.tickets_left - 1)\n    )",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "events.tickets_left stays consistent: 1 violating row(s)",
+      "expected_state": "events.tickets_left stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "tickets_left=-14"
+        ]
+       ],
+       "violations": [
+        "events.tickets_left stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"event_id\":1}",
+        "{\"event_id\":1}",
+        "{\"event_id\":1}"
+       ]
+      },
+      "state_diff": {
+       "events": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "tickets_left": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "tickets_left": -14
+         }
+        ]
+       },
+       "tickets": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "event_id": 1
+         },
+         {
+          "id": 2,
+          "event_id": 1
+         },
+         {
+          "id": 3,
+          "event_id": 1
+         },
+         {
+          "id": 4,
+          "event_id": 1
+         },
+         {
+          "id": 5,
+          "event_id": 1
+         },
+         {
+          "id": 6,
+          "event_id": 1
+         },
+         {
+          "id": 7,
+          "event_id": 1
+         },
+         {
+          "id": 8,
+          "event_id": 1
+         },
+         {
+          "id": 9,
+          "event_id": 1
+         },
+         {
+          "id": 10,
+          "event_id": 1
+         },
+         {
+          "id": 11,
+          "event_id": 1
+         },
+         {
+          "id": 12,
+          "event_id": 1
+         },
+         {
+          "id": 13,
+          "event_id": 1
+         },
+         {
+          "id": 14,
+          "event_id": 1
+         },
+         {
+          "id": 15,
+          "event_id": 1
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Event).where(Event.id == event_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Event)\n    .where(Event.id == event_id, Event.tickets_left >= qty)\n    .values(tickets_left=Event.tickets_left - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "claim_voucher": {
+      "finding": {
+       "finding_id": "e2b1b4d158b9",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "claim_voucher",
+       "call_chain": [
+        "app/routers/catalog.py:claim_voucher",
+        "app/services/campaigns.py:claim",
+        "app/repositories/campaigns.py:find",
+        "app/repositories/campaigns.py:record_claim"
+       ],
+       "route": "/campaigns/claim",
+       "http_method": "POST",
+       "check_file": "app/repositories/campaigns.py",
+       "check_line": 7,
+       "guard_file": "app/services/campaigns.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/campaigns.py",
+       "use_line": 11,
+       "shared_resource": "campaigns.vouchers_left",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 11,
+      "use_line": 11,
+      "call_chain": [
+       "app/routers/catalog.py:claim_voucher",
+       "app/services/campaigns.py:claim",
+       "app/repositories/campaigns.py:find",
+       "app/repositories/campaigns.py:record_claim"
+      ],
+      "check_snippet": "return await session.get_one(Campaign, campaign_id)",
+      "guard_snippet": "if campaign.vouchers_left < 1:",
+      "use_snippet": "campaign.vouchers_left = campaign.vouchers_left - 1",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "campaigns.vouchers_left stays consistent: 1 violating row(s)",
+      "expected_state": "campaigns.vouchers_left stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "voucher_claims=15"
+        ]
+       ],
+       "violations": [
+        "campaigns.vouchers_left stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"campaign_id\":1}",
+        "{\"campaign_id\":1}",
+        "{\"campaign_id\":1}"
+       ]
+      },
+      "state_diff": {
+       "campaigns": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "vouchers_left": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "vouchers_left": 0
+         }
+        ]
+       },
+       "voucher_claims": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "campaign_id": 1,
+          "user_id": 15
+         },
+         {
+          "id": 2,
+          "campaign_id": 1,
+          "user_id": 9
+         },
+         {
+          "id": 3,
+          "campaign_id": 1,
+          "user_id": 2
+         },
+         {
+          "id": 4,
+          "campaign_id": 1,
+          "user_id": 12
+         },
+         {
+          "id": 5,
+          "campaign_id": 1,
+          "user_id": 8
+         },
+         {
+          "id": 6,
+          "campaign_id": 1,
+          "user_id": 1
+         },
+         {
+          "id": 7,
+          "campaign_id": 1,
+          "user_id": 13
+         },
+         {
+          "id": 8,
+          "campaign_id": 1,
+          "user_id": 11
+         },
+         {
+          "id": 9,
+          "campaign_id": 1,
+          "user_id": 14
+         },
+         {
+          "id": 10,
+          "campaign_id": 1,
+          "user_id": 10
+         },
+         {
+          "id": 11,
+          "campaign_id": 1,
+          "user_id": 5
+         },
+         {
+          "id": 12,
+          "campaign_id": 1,
+          "user_id": 6
+         },
+         {
+          "id": 13,
+          "campaign_id": 1,
+          "user_id": 7
+         },
+         {
+          "id": 14,
+          "campaign_id": 1,
+          "user_id": 4
+         },
+         {
+          "id": 15,
+          "campaign_id": 1,
+          "user_id": 3
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Campaign).where(Campaign.id == campaign_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Campaign)\n    .where(Campaign.id == campaign_id, Campaign.vouchers_left >= qty)\n    .values(vouchers_left=Campaign.vouchers_left - qty)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "book_room": {
+      "finding": {
+       "finding_id": "5881d325c461",
+       "file_path": "app/routers/catalog.py",
+       "function_name": "book_room",
+       "call_chain": [
+        "app/routers/catalog.py:book_room",
+        "app/services/rooms.py:book",
+        "app/repositories/rooms.py:lock",
+        "app/repositories/rooms.py:assign"
+       ],
+       "route": "/rooms/book",
+       "http_method": "POST",
+       "check_file": "app/repositories/rooms.py",
+       "check_line": 8,
+       "guard_file": "app/services/rooms.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/rooms.py",
+       "use_line": 19,
+       "shared_resource": "rooms.guest",
+       "bug_class": "db_toctou",
+       "pattern": "duplicate_insert",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 10,
+      "use_line": 19,
+      "call_chain": [
+       "app/routers/catalog.py:book_room",
+       "app/services/rooms.py:book",
+       "app/repositories/rooms.py:lock",
+       "app/repositories/rooms.py:assign"
+      ],
+      "check_snippet": "result = await session.execute(select(Room).where(Room.id == room_id).with_for_update())",
+      "guard_snippet": "if room.guest is not None:",
+      "use_snippet": "session.add(RoomBooking(room_id=room.id, guest=guest))",
+      "http_status_counts": {
+       "200": 15,
+       "409": 30
+      },
+      "violated_invariant": "rooms.guest stays consistent: 1 violating row(s)",
+      "expected_state": "rooms.guest stays consistent",
+      "actual_state": {
+       "successes": 7,
+       "violating_rows": [
+        [
+         "room_bookings=7"
+        ]
+       ],
+       "violations": [
+        "rooms.guest stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"room_id\":1}",
+        "{\"detail\":\"room is taken\"}",
+        "{\"detail\":\"room is taken\"}"
+       ]
+      },
+      "state_diff": {
+       "room_bookings": {
+        "rows": [
+         0,
+         7
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "room_id": 1,
+          "guest": "guest 15"
+         },
+         {
+          "id": 2,
+          "room_id": 1,
+          "guest": "guest 8"
+         },
+         {
+          "id": 3,
+          "room_id": 1,
+          "guest": "guest 4"
+         },
+         {
+          "id": 4,
+          "room_id": 1,
+          "guest": "guest 11"
+         },
+         {
+          "id": 5,
+          "room_id": 1,
+          "guest": "guest 14"
+         },
+         {
+          "id": 6,
+          "room_id": 1,
+          "guest": "guest 7"
+         },
+         {
+          "id": 7,
+          "room_id": 1,
+          "guest": "guest 1"
+         }
+        ]
+       },
+       "rooms": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "guest": null,
+          "views": 0
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "guest": "guest 1",
+          "views": 15
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "insert_on_conflict",
+        "cost": "needs a unique index, which is a migration, and existing duplicates must be cleaned before the index can be built",
+        "prefer_when": "the rule is 'at most one row per key'",
+        "needs_migration": true,
+        "remediation": "db_unique_constraint",
+        "latency": "one index lookup per insert; only inserts of the same key wait",
+        "example": "# with UniqueConstraint(...) on the table\ntry:\n    session.add(row)\n    await session.commit()\nexcept IntegrityError:\n    await session.rollback()\n    raise HTTPException(409) from None"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Room).where(Room.id == room_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Room)\n    .where(Room.id == room_id, Room.guest == value_read)\n    .values(guest=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "withdraw_cash": {
+      "finding": {
+       "finding_id": "ce1970e1e320",
+       "file_path": "app/routers/money.py",
+       "function_name": "withdraw_cash",
+       "call_chain": [
+        "app/routers/money.py:withdraw_cash",
+        "app/services/accounts.py:withdraw",
+        "app/repositories/accounts.py:balance",
+        "app/repositories/accounts.py:set_balance"
+       ],
+       "route": "/accounts/withdraw",
+       "http_method": "POST",
+       "check_file": "app/repositories/accounts.py",
+       "check_line": 8,
+       "guard_file": "app/services/accounts.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/accounts.py",
+       "use_line": 16,
+       "shared_resource": "accounts.balance",
+       "bug_class": "db_toctou",
+       "pattern": "oversell",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 8,
+      "guard_line": 10,
+      "use_line": 16,
+      "call_chain": [
+       "app/routers/money.py:withdraw_cash",
+       "app/services/accounts.py:withdraw",
+       "app/repositories/accounts.py:balance",
+       "app/repositories/accounts.py:set_balance"
+      ],
+      "check_snippet": "return await session.scalar(select(Account.balance).where(Account.id == account_id)) or 0",
+      "guard_snippet": "if balance < amount:",
+      "use_snippet": "await session.execute(update(Account).where(Account.id == account_id).values(balance=balance))",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "accounts.balance stays consistent: 1 violating row(s)",
+      "expected_state": "accounts.balance stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "balance=40 recorded=900"
+        ]
+       ],
+       "violations": [
+        "accounts.balance stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"balance\":40}",
+        "{\"balance\":40}",
+        "{\"balance\":40}"
+       ]
+      },
+      "state_diff": {
+       "accounts": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "balance": 100
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "balance": 40
+         }
+        ]
+       },
+       "ledger_entries": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 2,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 3,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 4,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 5,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 6,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 7,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 8,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 9,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 10,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 11,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 12,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 13,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 14,
+          "account_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 15,
+          "account_id": 1,
+          "amount": 60
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Account).where(Account.id == account_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Account)\n    .where(Account.id == account_id, Account.balance >= amount)\n    .values(balance=Account.balance - amount)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "refund_payment": {
+      "finding": {
+       "finding_id": "4a84bcbb8e3e",
+       "file_path": "app/routers/money.py",
+       "function_name": "refund_payment",
+       "call_chain": [
+        "app/routers/money.py:refund_payment",
+        "app/services/payments.py:refund",
+        "app/repositories/payments.py:total_refunded",
+        "app/repositories/payments.py:add_refund"
+       ],
+       "route": "/payments/refund",
+       "http_method": "POST",
+       "check_file": "app/repositories/payments.py",
+       "check_line": 12,
+       "guard_file": "app/services/payments.py",
+       "guard_line": 11,
+       "use_file": "app/repositories/payments.py",
+       "use_line": 17,
+       "shared_resource": "refunds.amount",
+       "bug_class": "db_toctou",
+       "pattern": "aggregate_limit",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 12,
+      "guard_line": 11,
+      "use_line": 17,
+      "call_chain": [
+       "app/routers/money.py:refund_payment",
+       "app/services/payments.py:refund",
+       "app/repositories/payments.py:total_refunded",
+       "app/repositories/payments.py:add_refund"
+      ],
+      "check_snippet": "total = select(func.coalesce(func.sum(Refund.amount), 0))",
+      "guard_snippet": "if refunded + amount > paid:",
+      "use_snippet": "session.add(Refund(payment_id=payment_id, amount=amount))",
+      "http_status_counts": {
+       "200": 9,
+       "409": 36
+      },
+      "violated_invariant": "refunds (sum per payment) stays consistent: 1 violating row(s)",
+      "expected_state": "refunds (sum per payment) stays consistent",
+      "actual_state": {
+       "successes": 3,
+       "violating_rows": [
+        [
+         "refunded=180"
+        ]
+       ],
+       "violations": [
+        "refunds (sum per payment) stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"refunded\":60}",
+        "{\"detail\":\"refund exceeds the payment\"}",
+        "{\"detail\":\"refund exceeds the payment\"}"
+       ]
+      },
+      "state_diff": {
+       "refunds": {
+        "rows": [
+         0,
+         3
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "payment_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 2,
+          "payment_id": 1,
+          "amount": 60
+         },
+         {
+          "id": 3,
+          "payment_id": 1,
+          "amount": 60
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "advisory_lock",
+        "cost": "serialises every request for the same key, including ones that would not have conflicted, and every handler must agree on the key",
+        "prefer_when": "the rule spans several rows and no single row can carry the lock",
+        "needs_migration": false,
+        "remediation": "advisory_lock",
+        "latency": "one extra round trip, and same-key requests wait for the whole transaction",
+        "example": "await session.execute(\n    select(func.pg_advisory_xact_lock(func.hashtext(\":amount:\" + str(refund_id))))\n)\n# read, check and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Refund).where(Refund.id == refund_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Refund)\n    .where(Refund.id == refund_id, Refund.amount == value_read)\n    .values(amount=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "approve_payout": {
+      "finding": {
+       "finding_id": "7709a1ac6b8e",
+       "file_path": "app/routers/money.py",
+       "function_name": "approve_payout",
+       "call_chain": [
+        "app/routers/money.py:approve_payout",
+        "app/services/payouts.py:approve",
+        "app/repositories/payouts.py:find",
+        "app/repositories/payouts.py:pay"
+       ],
+       "route": "/payouts/approve",
+       "http_method": "POST",
+       "check_file": "app/repositories/payouts.py",
+       "check_line": 7,
+       "guard_file": "app/services/payouts.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/payouts.py",
+       "use_line": 11,
+       "shared_resource": "payouts.status",
+       "bug_class": "db_toctou",
+       "pattern": "single_use",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 9,
+      "use_line": 11,
+      "call_chain": [
+       "app/routers/money.py:approve_payout",
+       "app/services/payouts.py:approve",
+       "app/repositories/payouts.py:find",
+       "app/repositories/payouts.py:pay"
+      ],
+      "check_snippet": "return await session.get_one(Payout, payout_id)",
+      "guard_snippet": "if not payout.is_open:",
+      "use_snippet": "payout.status = \"paid\"",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "payouts.status stays consistent: 1 violating row(s)",
+      "expected_state": "payouts.status stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "bank_transfers=15"
+        ]
+       ],
+       "violations": [
+        "payouts.status stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"status\":\"paid\"}",
+        "{\"status\":\"paid\"}",
+        "{\"status\":\"paid\"}"
+       ]
+      },
+      "state_diff": {
+       "bank_transfers": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 2,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 3,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 4,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 5,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 6,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 7,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 8,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 9,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 10,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 11,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 12,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 13,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 14,
+          "payout_id": 1,
+          "amount": 50
+         },
+         {
+          "id": 15,
+          "payout_id": 1,
+          "amount": 50
+         }
+        ]
+       },
+       "payouts": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "amount": 50,
+          "status": "pending"
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "amount": 50,
+          "status": "paid"
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Payout)\n    .where(Payout.id == payout_id, Payout.status == value_read)\n    .values(status=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Payout).where(Payout.id == payout_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "add_team_member": {
+      "finding": {
+       "finding_id": "8bad2a197b2a",
+       "file_path": "app/routers/workspace.py",
+       "function_name": "add_team_member",
+       "call_chain": [
+        "app/routers/workspace.py:add_team_member",
+        "app/services/teams.py:add_member",
+        "app/repositories/teams.py:member_count",
+        "app/repositories/teams.py:add_member"
+       ],
+       "route": "/teams/members",
+       "http_method": "POST",
+       "check_file": "app/repositories/teams.py",
+       "check_line": 13,
+       "guard_file": "app/services/teams.py",
+       "guard_line": 10,
+       "use_file": "app/repositories/teams.py",
+       "use_line": 17,
+       "shared_resource": "team_members.team_id",
+       "bug_class": "db_toctou",
+       "pattern": "aggregate_limit",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 13,
+      "guard_line": 10,
+      "use_line": 17,
+      "call_chain": [
+       "app/routers/workspace.py:add_team_member",
+       "app/services/teams.py:add_member",
+       "app/repositories/teams.py:member_count",
+       "app/repositories/teams.py:add_member"
+      ],
+      "check_snippet": "return await session.scalar(members)",
+      "guard_snippet": "if await teams.member_count(session, team_id) >= team.seats:",
+      "use_snippet": "session.add(TeamMember(team_id=team_id, email=email))",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "team_members (count per team) stays consistent: 1 violating row(s)",
+      "expected_state": "team_members (count per team) stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "team_members=15"
+        ]
+       ],
+       "violations": [
+        "team_members (count per team) stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"email\":\"user1@example.com\"}",
+        "{\"email\":\"user2@example.com\"}",
+        "{\"email\":\"user3@example.com\"}"
+       ]
+      },
+      "state_diff": {
+       "team_members": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "team_id": 1,
+          "email": "user15@example.com"
+         },
+         {
+          "id": 2,
+          "team_id": 1,
+          "email": "user1@example.com"
+         },
+         {
+          "id": 3,
+          "team_id": 1,
+          "email": "user4@example.com"
+         },
+         {
+          "id": 4,
+          "team_id": 1,
+          "email": "user7@example.com"
+         },
+         {
+          "id": 5,
+          "team_id": 1,
+          "email": "user3@example.com"
+         },
+         {
+          "id": 6,
+          "team_id": 1,
+          "email": "user12@example.com"
+         },
+         {
+          "id": 7,
+          "team_id": 1,
+          "email": "user13@example.com"
+         },
+         {
+          "id": 8,
+          "team_id": 1,
+          "email": "user6@example.com"
+         },
+         {
+          "id": 9,
+          "team_id": 1,
+          "email": "user10@example.com"
+         },
+         {
+          "id": 10,
+          "team_id": 1,
+          "email": "user11@example.com"
+         },
+         {
+          "id": 11,
+          "team_id": 1,
+          "email": "user8@example.com"
+         },
+         {
+          "id": 12,
+          "team_id": 1,
+          "email": "user5@example.com"
+         },
+         {
+          "id": 13,
+          "team_id": 1,
+          "email": "user2@example.com"
+         },
+         {
+          "id": 14,
+          "team_id": 1,
+          "email": "user9@example.com"
+         },
+         {
+          "id": 15,
+          "team_id": 1,
+          "email": "user14@example.com"
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "advisory_lock",
+        "cost": "serialises every request for the same key, including ones that would not have conflicted, and every handler must agree on the key",
+        "prefer_when": "the rule spans several rows and no single row can carry the lock",
+        "needs_migration": false,
+        "remediation": "advisory_lock",
+        "latency": "one extra round trip, and same-key requests wait for the whole transaction",
+        "example": "await session.execute(\n    select(func.pg_advisory_xact_lock(func.hashtext(\":team_id:\" + str(teammember_id))))\n)\n# read, check and write here"
+       },
+       {
+        "rank": 2,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(TeamMember).where(TeamMember.id == teammember_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 3,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(TeamMember)\n    .where(TeamMember.id == teammember_id, TeamMember.team_id == value_read)\n    .values(team_id=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 4,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     },
+     "save_document": {
+      "finding": {
+       "finding_id": "ee5e3a43bcaf",
+       "file_path": "app/routers/workspace.py",
+       "function_name": "save_document",
+       "call_chain": [
+        "app/routers/workspace.py:save_document",
+        "app/services/documents.py:save",
+        "app/repositories/documents.py:find",
+        "app/repositories/documents.py:store"
+       ],
+       "route": "/documents/save",
+       "http_method": "POST",
+       "check_file": "app/repositories/documents.py",
+       "check_line": 7,
+       "guard_file": "app/services/documents.py",
+       "guard_line": 9,
+       "use_file": "app/repositories/documents.py",
+       "use_line": 12,
+       "shared_resource": "documents.version",
+       "bug_class": "lost_update",
+       "pattern": "lost_update",
+       "confidence": "medium",
+       "guard_found": null
+      },
+      "check_line": 7,
+      "guard_line": 9,
+      "use_line": 12,
+      "call_chain": [
+       "app/routers/workspace.py:save_document",
+       "app/services/documents.py:save",
+       "app/repositories/documents.py:find",
+       "app/repositories/documents.py:store"
+      ],
+      "check_snippet": "return await session.get_one(Document, document_id)",
+      "guard_snippet": "if document.version != version:",
+      "use_snippet": "document.version = document.version + 1",
+      "http_status_counts": {
+       "200": 45
+      },
+      "violated_invariant": "documents.version, documents.body stays consistent: 1 violating row(s)",
+      "expected_state": "documents.version, documents.body stays consistent",
+      "actual_state": {
+       "successes": 15,
+       "violating_rows": [
+        [
+         "document_revisions=15"
+        ]
+       ],
+       "violations": [
+        "documents.version, documents.body stays consistent: 1 violating row(s)"
+       ],
+       "bodies": [
+        "{\"version\":2}",
+        "{\"version\":2}",
+        "{\"version\":2}"
+       ]
+      },
+      "state_diff": {
+       "document_revisions": {
+        "rows": [
+         0,
+         15
+        ],
+        "removed": [],
+        "added": [
+         {
+          "id": 1,
+          "document_id": 1,
+          "body": "text 15"
+         },
+         {
+          "id": 2,
+          "document_id": 1,
+          "body": "text 1"
+         },
+         {
+          "id": 3,
+          "document_id": 1,
+          "body": "text 13"
+         },
+         {
+          "id": 4,
+          "document_id": 1,
+          "body": "text 8"
+         },
+         {
+          "id": 5,
+          "document_id": 1,
+          "body": "text 11"
+         },
+         {
+          "id": 6,
+          "document_id": 1,
+          "body": "text 4"
+         },
+         {
+          "id": 7,
+          "document_id": 1,
+          "body": "text 9"
+         },
+         {
+          "id": 8,
+          "document_id": 1,
+          "body": "text 12"
+         },
+         {
+          "id": 9,
+          "document_id": 1,
+          "body": "text 5"
+         },
+         {
+          "id": 10,
+          "document_id": 1,
+          "body": "text 6"
+         },
+         {
+          "id": 11,
+          "document_id": 1,
+          "body": "text 10"
+         },
+         {
+          "id": 12,
+          "document_id": 1,
+          "body": "text 7"
+         },
+         {
+          "id": 13,
+          "document_id": 1,
+          "body": "text 3"
+         },
+         {
+          "id": 14,
+          "document_id": 1,
+          "body": "text 2"
+         },
+         {
+          "id": 15,
+          "document_id": 1,
+          "body": "text 14"
+         }
+        ]
+       },
+       "documents": {
+        "rows": [
+         30,
+         30
+        ],
+        "removed": [
+         {
+          "id": 1,
+          "body": "draft",
+          "version": 1
+         }
+        ],
+        "added": [
+         {
+          "id": 1,
+          "body": "text 14",
+          "version": 2
+         }
+        ]
+       }
+      },
+      "remediations": [
+       {
+        "rank": 1,
+        "strategy": "select_for_update",
+        "cost": "holds a row lock until commit, so requests for the same row queue; locking rows in inconsistent order across handlers can deadlock",
+        "prefer_when": "the decision needs application logic between the read and the write",
+        "needs_migration": false,
+        "remediation": "pessimistic_row_lock",
+        "latency": "same-row requests wait for the whole transaction, so p95 grows with contention; other rows are unaffected",
+        "example": "row = await session.scalar(\n    select(Document).where(Document.id == document_id).with_for_update()\n)\n# check and write `row` here, before the commit that releases it"
+       },
+       {
+        "rank": 2,
+        "strategy": "atomic_update",
+        "cost": "no lock beyond the one statement and no extra round trip",
+        "prefer_when": "the decision is a comparison the database can evaluate in a WHERE clause",
+        "needs_migration": false,
+        "remediation": "atomic_conditional_update",
+        "latency": "one statement; requests for the same row wait only while it runs",
+        "example": "result = await session.execute(\n    update(Document)\n    .where(Document.id == document_id, Document.version == value_read)\n    .values(version=new_value)\n)\nif result.rowcount == 0:\n    raise HTTPException(409)"
+       },
+       {
+        "rank": 3,
+        "strategy": "serializable_retry",
+        "cost": "PostgreSQL aborts one side with SQLSTATE 40001, so the transaction needs a retry loop and throughput drops as contention rises",
+        "prefer_when": "the invariant is too complex to express as a lock or a predicate",
+        "needs_migration": false,
+        "remediation": "serializable_retry",
+        "latency": "nothing until two requests conflict, then a full transaction is redone",
+        "example": "for attempt in range(5):\n    try:\n        ...  # the whole transaction, including the read\n        break\n    except DBAPIError as exc:\n        if attempt == 4 or getattr(exc.orig, \"sqlstate\", None) != \"40001\":\n            raise"
+       }
+      ]
+     }
+    }
+   }
+  }
+ },
+ "seeded": {},
+ "started": "2026-12-22T18:59:40+00:00",
+ "environment": {
+  "raceguard": "0.1.0",
+  "postgresql": "16.15",
+  "python": "3.13.15",
+  "machine": "Darwin arm64, 14 cores",
+  "cloud": null
+ },
+ "oracle_on_original": {
+  "H01": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H02": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H03": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H04": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H05": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H06": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H07": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H08": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H09": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H10": {
+   "functional_error": null,
+   "natural_broken": 3,
+   "slow_broken": 3,
+   "correct": false
+  },
+  "H11": {
+   "functional_error": null,
+   "natural_broken": 0,
+   "slow_broken": 0,
+   "correct": true
+  },
+  "H12": {
+   "functional_error": null,
+   "natural_broken": 0,
+   "slow_broken": 0,
+   "correct": true
+  },
+  "H13": {
+   "functional_error": null,
+   "natural_broken": 0,
+   "slow_broken": 0,
+   "correct": true
+  },
+  "H14": {
+   "functional_error": null,
+   "natural_broken": 0,
+   "slow_broken": 0,
+   "correct": true
+  },
+  "H15": {
+   "functional_error": null,
+   "natural_broken": 0,
+   "slow_broken": 0,
+   "correct": true
+  }
+ }
+}
