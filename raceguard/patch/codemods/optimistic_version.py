@@ -8,56 +8,51 @@ retrying. Ships with a version column migration.
 
 from __future__ import annotations
 
-from .base import StrategyCommand
+from .base import Bail, StrategyCommand
 
-DESCRIPTION = "Make the write conditional on a version the caller already read."
+DESCRIPTION = "Make the write conditional on the version that was read."
 
 
 class OptimisticVersionCommand(StrategyCommand):
     DESCRIPTION = DESCRIPTION
 
-    def leave_FunctionDef(self, original, updated):
-        if original.name.value != self.target.handler or self.changed:
-            return super().leave_FunctionDef(original, updated)
+    def rewrite(self):
+        rows = {name for _, name in self.loaded_names()}
+        write = next((w for w in self.row_writes() if w.index == self.write), None)
+        if write is None or write.row not in rows:
+            raise Bail("the new value is not assigned to the loaded row in this block")
+        model, version, pk = self.target.model, self.target.version_column, self.primary_key()
+        row, column, value = write.row, write.column, self.code(write.value)
+        if write.op:
+            value = f"{row}.{column} {write.op} ({value})"
 
-        located = self.located
-        if located.write is None:
-            self.bail("could not locate the write to make conditional")
-            return super().leave_FunctionDef(original, updated)
-
-        target = self.target
-        if not target.resolved_key:
-            self.bail(
-                "the primary key expression could not be recovered from the "
-                "handler, so the WHERE clause would name something undefined"
-            )
-            return super().leave_FunctionDef(original, updated)
         self.add_import("sqlalchemy", "update")
-        # There is no decision branch to reuse in a blind overwrite, so the
-        # emitted 409 must bring its own name into scope.
-        self.ensure_rejection_import()
-        version = target.version_column
-        seen = f"seen_{version}"
-
-        replacement = self.parse_statements(
-            f"# The caller must send the {version} it read, as a body field or an\n"
-            f"# If-Match header. Without that there is nothing to compare against.\n"
-            f"result = {self.await_kw}{target.session}.execute(\n"
-            f"    update({target.model})\n"
-            f"    .where(\n"
-            f"        {target.model}.{target.pk} == {target.pk_value},\n"
-            f"        {target.model}.{version} == {seen},\n"
-            f"    )\n"
-            f"    .values({version}={target.model}.{version} + 1)\n"
-            f")\n"
-            f"if result.rowcount == 0:\n"
-            f"    # Somebody else wrote this row after we read it. Use 412 instead\n"
-            f"    # of 409 if the caller sent If-Match; it is the same check.\n"
-            f'    raise HTTPException(status_code=409, detail="stale version")\n'
+        if "HTTPException" not in self._module.code:
+            # FastAPI's HTTPException subclasses this one and is handled the same.
+            self.add_import("starlette.exceptions", "HTTPException")
+        self.notes.append(
+            f"{model} needs a mapped `{version}` column before this runs, for example "
+            f"`{version}: Mapped[int] = mapped_column(default=1)`, plus the migration. "
+            f"Every other writer of the row must increase it too"
         )
         self.notes.append(
-            f"add {seen} to the request model and set the other columns you intend "
-            f"to write inside the same .values() call"
+            f"this covers the gap inside the handler. To also reject a client that "
+            f"edited an old copy, have it send the {version} it was shown and compare that"
         )
-        updated = self.splice(updated, replacement, start=located.write, end=located.write + 1)
-        return super().leave_FunctionDef(original, updated)
+        name = self.result_name(self.write)
+        return self.swap(
+            self.write,
+            {self.write},
+            f"{name} = {self.await_kw}{self.session}.execute(\n"
+            f"    update({model})\n"
+            f"    .where(\n"
+            f"        {model}.{pk} == {row}.{pk},\n"
+            f"        {model}.{version} == {row}.{version},\n"
+            f"    )\n"
+            f"    .values({column}={value}, {version}={model}.{version} + 1)\n"
+            f")\n"
+            f"if {name}.rowcount == 0:\n"
+            f"    # Somebody else changed this row after it was read.\n"
+            f'    raise HTTPException(status_code=409, detail="stale version")\n'
+            f"{self.refresh(row, column, self.write, {self.write})}",
+        )

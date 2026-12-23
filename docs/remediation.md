@@ -29,6 +29,17 @@ pays for it (`latency`), and an `example` written with the finding's own names:
 | `asyncio_lock` | `asyncio_lock` |
 | `exclusive_create` | `atomic_file_exclusive_create` |
 
+When the table's pick cannot be written for a handler, the next one that fits
+is used, and the notes say why the pick did not:
+
+| Table's pick | Tried in order |
+|---|---|
+| `atomic_update` | `atomic_update`, `select_for_update` |
+| `optimistic_version` | `atomic_update`, `select_for_update`, then `optimistic_version` if the model already has a `version` column |
+| `insert_on_conflict` | `insert_on_conflict`, `advisory_lock` |
+
+`--strategy NAME` skips this and uses only the one you name.
+
 `advisory_lock` and `serializable_retry` keep their names. Lock per key, not
 once for everything: `verify_patch` warns about a lock that makes unrelated
 requests queue.
@@ -49,6 +60,11 @@ The database evaluates the comparison under its own row lock. No extra lock is
 held, no round trip is added, and there is nothing for a reviewer to object to.
 `rowcount == 0` now carries the rejection.
 
+The condition is the handler's own check, negated: `if event.seats_left <= 0`
+becomes `Event.seats_left > 0`, and `if seat.booked_by is not None` becomes
+`Seat.booked_by.is_(None)`. A check that would mean something else in SQL is not
+translated, and the row is locked instead.
+
 ## select_for_update, when the decision cannot move into SQL
 
 A predicate the database has never heard of (a pricing engine, a regex, a call
@@ -61,6 +77,8 @@ than one row is involved, or you have swapped a race for a deadlock. The
 generated code emits `ORDER BY` on the primary key for multi-row locks, and a
 deadlock is the worse bug because it fails under exactly the load the fix was
 meant to survive.
+
+SQLite ignores `FOR UPDATE`, so this strategy does nothing there.
 
 `FOR UPDATE SKIP LOCKED` is the queue variant. It is correct for worker-claim
 patterns and **wrong** for the oversell case, since skipping a locked row
@@ -102,7 +120,8 @@ Add a `version` column, make the write conditional on the version last read,
 and increment on success. `rowcount == 0` means somebody else won: the caller
 retries or gets a 409. This is the same mechanism the web exposes as ETag plus
 `If-Match`, where a stale validator yields 412 and the client must re-fetch.
-Ships with a migration.
+Ships with a migration. The model also needs the column mapped, which the diff
+does not add.
 
 ## serializable_retry
 
@@ -144,4 +163,5 @@ worse than no patch.
 If the handler's shape does not match what a strategy rewrites, or a name the
 new code would need cannot be recovered from the handler, RaceGuard emits **no
 diff** and says why. A patch that does not compile, or one that references an
-invented local, is worse than an obviously missing one.
+invented local, is worse than an obviously missing one. Every rewritten file is
+checked for names it does not define before the diff is shown.

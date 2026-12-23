@@ -244,6 +244,12 @@ parsed but never checked, so a read-only token could run project code. Add
 </ul>
 <h3 id="fixed">Fixed</h3>
 <ul>
+<li><code>suggest_fix</code> and <code>raceguard fix</code> return code that runs. The rewrite used names
+the handler did not have (<code>qty</code>, <code>seen_version</code>, <code>existing</code>) and could drop a
+surrounding <code>with Session(...)</code> block. It now works inside the block that holds
+the race, builds the condition from the handler's own check, and uses a row
+lock when that check does not fit in SQL. A diff that would leave a name
+undefined is never returned.</li>
 <li>A call given an f-string, such as <code>Conflict(f&quot;only {n} left&quot;)</code> or
 <code>log.info(f&quot;...&quot;)</code>, no longer counts as SQL built at runtime. It used to drop
 every finding on the route to low confidence, which the default output hides.</li>

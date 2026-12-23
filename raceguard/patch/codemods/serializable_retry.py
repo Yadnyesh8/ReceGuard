@@ -14,6 +14,7 @@ the fix.
 from __future__ import annotations
 
 import libcst as cst
+from libcst.codemod.visitors import AddImportsVisitor
 
 from .base import StrategyCommand
 
@@ -47,6 +48,12 @@ def retry_on_serialization_failure(max_attempts: int = 5, base_delay: float = 0.
                     last = exc
                     if attempt == max_attempts - 1:
                         break
+                    # The failed transaction has to end before the same session is reused.
+                    for value in (*args, *kwargs.values()):
+                        if hasattr(value, "rollback"):
+                            ended = value.rollback()
+                            if inspect.isawaitable(ended):
+                                await ended
                     delay = base_delay * (2**attempt)
                     await asyncio.sleep(delay + random.uniform(0, delay))
             raise last
@@ -86,6 +93,10 @@ def retry_on_serialization_failure(max_attempts: int = 5, base_delay: float = 0.
                     last = exc
                     if attempt == max_attempts - 1:
                         break
+                    # The failed transaction has to end before the same session is reused.
+                    for value in (*args, *kwargs.values()):
+                        if hasattr(value, "rollback"):
+                            value.rollback()
                     delay = base_delay * (2**attempt)
                     time.sleep(delay + random.uniform(0, delay))
             raise last
@@ -99,15 +110,10 @@ class SerializableRetryCommand(StrategyCommand):
     DESCRIPTION = DESCRIPTION
 
     def leave_Module(self, original: cst.Module, updated: cst.Module) -> cst.Module:
-        if self.changed:
-            return updated
-        if self.target.is_async:
-            self.add_import("asyncio")
-        else:
-            self.add_import("time")
-        self.add_import("functools")
-        self.add_import("random")
-        self.add_import("sqlalchemy.exc", "DBAPIError")
+        modules = ("asyncio", "inspect") if self.target.is_async else ("time",)
+        for module in (*modules, "functools", "random"):
+            AddImportsVisitor.add_needed_import(self.context, module)
+        AddImportsVisitor.add_needed_import(self.context, "sqlalchemy.exc", "DBAPIError")
 
         helper = cst.parse_module(RETRY_HELPER_ASYNC if self.target.is_async else RETRY_HELPER_SYNC)
         body = list(updated.body)
@@ -119,7 +125,6 @@ class SerializableRetryCommand(StrategyCommand):
                 isinstance(s, (cst.Import, cst.ImportFrom)) for s in statement.body
             ):
                 insert_at = index + 1
-        self.changed = True
         self.notes.append(
             "SERIALIZABLE without a retry wrapper converts silent data corruption "
             "into user visible 500s; the wrapper is what completes the guard"

@@ -149,6 +149,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `suggest_fix` and `raceguard fix` return code that runs. The rewrite used names
+  the handler did not have (`qty`, `seen_version`, `existing`) and could drop a
+  surrounding `with Session(...)` block. It now works inside the block that holds
+  the race, builds the condition from the handler's own check, and uses a row
+  lock when that check does not fit in SQL. A diff that would leave a name
+  undefined is never returned.
 - A call given an f-string, such as `Conflict(f"only {n} left")` or
   `log.info(f"...")`, no longer counts as SQL built at runtime. It used to drop
   every finding on the route to low confidence, which the default output hides.

@@ -202,6 +202,11 @@ def test_patched_code_defines_every_name_it_uses(shop, shop_patches):
                         for n in ast.walk(tree)
                         if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
                     }
+                    | {
+                        n.name
+                        for n in tree.body
+                        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    }
                     | set(dir(builtins))
                     | {
                         a.asname or a.name.split(".")[0]
@@ -404,3 +409,196 @@ def test_statements_between_check_and_write_are_kept(tmp_path):
     )
     assert applied.returncode == 0, applied.stdout + applied.stderr
     assert patched  # the source on disk is untouched: propose never writes
+
+
+# -- the emitted code runs, and closes the race ---------------------------
+
+APP = """\
+import time
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+
+engine = create_engine("sqlite:///{db}", connect_args={{"timeout": 30}})
+app = FastAPI()
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Pass(Base):
+    __tablename__ = "passes"
+    code: Mapped[int] = mapped_column(primary_key=True)
+    left: Mapped[int] = mapped_column(default=1)
+    used: Mapped[int] = mapped_column(default=0)
+    cap: Mapped[int] = mapped_column(default=1)
+    spent: Mapped[bool] = mapped_column(default=False)
+    holder: Mapped[int | None]
+    status: Mapped[str | None]
+    version: Mapped[int] = mapped_column(default=1)
+
+
+def other():
+    with Session(engine) as session:
+        return session.get(Pass, 1)
+
+
+@app.post("/claim")
+def claim(user: int):
+{body}
+"""
+
+IN_WITH = """\
+    with Session(engine) as session:
+        row = session.get(Pass, 1)
+{check}
+        time.sleep(0.02)
+{write}
+        session.commit()
+    return {{"ok": True}}
+"""
+
+
+def _raced(tmp_path, body: str, *, strategy=None):
+    """(patch, statuses of 20 simultaneous requests, the row) for the patched app."""
+    import importlib.util
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy.orm import Session
+
+    from raceguard.scanner import ScanOptions, scan
+
+    (tmp_path / "claims.py").write_text(APP.format(db=tmp_path / "t.db", body=body))
+    [item] = scan([str(tmp_path)], ScanOptions(root=tmp_path, cache_dir=None)).findings
+    patch = propose(item, None, root=tmp_path, strategy=strategy)
+    assert patch.diff, patch.notes
+    applied = subprocess.run(
+        ["patch", "-p1", "-s", "-d", str(tmp_path)],
+        input=patch.diff,
+        text=True,
+        capture_output=True,
+    )
+    assert applied.returncode == 0, applied.stdout
+    spec = importlib.util.spec_from_file_location("claims", tmp_path / "claims.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["claims"] = module
+    try:
+        spec.loader.exec_module(module)
+        module.Base.metadata.create_all(module.engine)
+        with Session(module.engine) as session:
+            session.add(module.Pass(code=1))
+            session.commit()
+        with TestClient(module.app) as client, ThreadPoolExecutor(20) as pool:
+            answers = pool.map(lambda n: client.post(f"/claim?user={n}").status_code, range(1, 21))
+            statuses = sorted(answers)
+        return patch, statuses, module.other()
+    finally:
+        del sys.modules["claims"]
+
+
+@pytest.mark.parametrize(
+    "test,write,where",
+    [
+        ("row.left <= 0", "row.left -= 1", "Pass.left > 0"),
+        ("row is None or row.left < 1", "row.left = row.left - 1", "Pass.left >= 1"),
+        ("1 > row.left", "row.left -= 1", "1 <= Pass.left"),
+        ("row.used >= row.cap", "row.used += 1", "Pass.used < Pass.cap"),
+        ("row.holder is not None", "row.holder = user", "Pass.holder.is_(None)"),
+        ("row.spent", "row.spent = True", "Pass.spent.is_(False)"),
+        # NULL is not "taken": `!=` in SQL would have rejected this row.
+        ('row.status == "taken"', 'row.status = "taken"', 'is_distinct_from("taken")'),
+    ],
+)
+def test_the_patched_handler_runs_and_lets_one_request_through(tmp_path, test, write, where):
+    """The rewrite replaced the whole `with` block, and compared with an
+    undefined `qty` when the handler compared with a number."""
+    check = f'        if {test}:\n            raise HTTPException(409, "gone")'
+    body = IN_WITH.format(check=check, write=f"        {write}")
+    patch, statuses, _ = _raced(tmp_path, body)
+    assert patch.strategy == "atomic_update"
+    assert where in patch.diff and "Pass.code == row.code" in patch.diff
+    assert not [s for s in patch.diff.splitlines() if s.startswith("-") and "with Session" in s]
+    assert statuses == [200] + [409] * 19
+
+
+def test_an_unchecked_increment_keeps_every_update(tmp_path):
+    patch, statuses, row = _raced(
+        tmp_path, IN_WITH.format(check="", write="        row.used = row.used + 1")
+    )
+    assert patch.strategy == "atomic_update"
+    assert statuses == [200] * 20 and row.used == 20
+
+
+def test_the_version_rewrite_keeps_the_write(tmp_path):
+    """It compared with an undefined `seen_version` and dropped the assignment."""
+    patch, statuses, row = _raced(
+        tmp_path,
+        IN_WITH.format(check="", write="        row.used = row.used + 1"),
+        strategy="optimistic_version",
+    )
+    assert patch.migration is not None
+    assert row.used == statuses.count(200) == row.version - 1
+    assert set(statuses) <= {200, 409}
+
+
+@pytest.mark.parametrize(
+    "test,write",
+    [
+        # Another condition on the row would be lost by moving only one part.
+        ("row.left < 1 or row.status == 'off'", "row.left -= 1"),
+        ("row.left / 2 < 1", "row.left -= 1"),
+        ("row.left < 1", "left = row.left\n        row.left = left - 1"),
+    ],
+)
+def test_a_check_sql_cannot_express_takes_a_lock_instead(tmp_path, test, write):
+    check = f'        if {test}:\n            raise HTTPException(409, "gone")'
+    body = IN_WITH.format(check=check, write=f"        {write}")
+    patch, _, _ = _raced(tmp_path, body)
+    assert patch.strategy == "select_for_update"
+    assert "session.get(Pass, 1, with_for_update=True)" in patch.diff
+
+
+def test_a_transfer_locks_both_rows_in_order(shop_patches):
+    patch = next(p for f, p in shop_patches if f.route == "POST /wallet/transfer")
+    assert patch.strategy == "select_for_update"
+    assert "Account.id.in_([payload.from_id, payload.to_id])" in patch.diff
+    assert ".order_by(Account.id)" in patch.diff
+
+
+def test_no_default_fix_in_the_corpus_names_something_undefined():
+    from raceguard.patch import _undefined
+    from raceguard.scanner import ScanOptions, scan
+
+    root = Path(__file__).parent / "corpus"
+    findings = scan([str(root)], ScanOptions(root=root, cache_dir=None)).findings
+    unfixed = []
+    for item in findings:
+        patch = propose(item, None, root=root)
+        if not patch.diff:
+            unfixed.append(item.read_site.file)
+            continue
+        with tempfile.TemporaryDirectory() as scratch:
+            target = Path(scratch) / item.read_site.file
+            target.parent.mkdir(parents=True)
+            shutil.copy(root / item.read_site.file, target)
+            subprocess.run(
+                ["patch", "-p1", "-s", "-d", scratch], input=patch.diff, text=True, check=True
+            )
+            before = _undefined((root / item.read_site.file).read_text())
+            assert _undefined(target.read_text()) <= before, item.read_site.file
+    assert unfixed == ["vulnerable/oversell_two_helpers.py"]
+
+
+def test_insert_only_when_missing_is_not_turned_round():
+    """`if existing is None: add` became "add when it already exists"."""
+    from raceguard.scanner import ScanOptions, scan
+
+    root = Path(__file__).parent / "corpus"
+    path = root / "vulnerable" / "duplicate_insert_absent_branch.py"
+    [item] = scan([str(path)], ScanOptions(root=root, cache_dir=None)).findings
+    patch = propose(item, None, root=root)
+    assert patch.strategy == "advisory_lock"
+    assert not [s for s in patch.diff.splitlines() if s.startswith("-") and s[1:2] != "-"]

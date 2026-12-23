@@ -9,7 +9,17 @@ worst.
 
 from __future__ import annotations
 
-from .base import StrategyCommand, _model_kwargs
+import libcst as cst
+import libcst.matchers as m
+
+from .base import (
+    Bail,
+    StrategyCommand,
+    _assigned_name,
+    _branch_body,
+    _referenced_names,
+    leaves,
+)
 
 DESCRIPTION = "Make create-if-absent atomic through a unique constraint."
 
@@ -17,74 +27,109 @@ DESCRIPTION = "Make create-if-absent atomic through a unique constraint."
 class InsertOnConflictCommand(StrategyCommand):
     DESCRIPTION = DESCRIPTION
 
-    def leave_FunctionDef(self, original, updated):
-        if original.name.value != self.target.handler or self.changed:
-            return super().leave_FunctionDef(original, updated)
+    def rewrite(self):
+        built_at, name, model, values = self._construction()
+        found = self.loaded_names()
+        check = self._check({n for _, n in found})
+        lookup = [i for i, _ in found] if self.read != check else []
+        drop = {self.read, *lookup, check, built_at, self.write}
+        for index in range(self.read, self.write):
+            if index in drop:
+                continue
+            if f"{self.session}." in self.code(self.body[index]):
+                raise Bail("other database work happens between the lookup and the insert")
+            if index > built_at and name in _referenced_names([self.body[index]]):
+                raise Bail(f"{name} is changed again before it is inserted")
 
-        located = self.located
-        if located.write is None:
-            self.bail("could not locate the insert to replace")
-            return super().leave_FunctionDef(original, updated)
-
-        target = self.target
+        keys = [k for k in (self.target.key_columns or [self.target.column]) if k]
+        if "**" not in values and not all(f"{k}=" in values for k in keys):
+            raise Bail("the inserted row does not set the column that was looked up")
         self.add_import("sqlalchemy.dialects.postgresql", "insert")
-        keys = [k for k in (list(target.key_columns) or [target.column]) if k]
-        elements = ", ".join(repr(k) for k in keys)
 
-        # Reuse the value expressions the handler already wrote. Emitting
-        # `email=email` when the handler had `email=payload.email` produces a
-        # diff that reads fine and raises NameError.
-        # The reported write is usually `session.add(user)`, which carries
-        # neither the values nor the bound name. The construction that feeds it
-        # is the statement holding both, so look for that first.
-        constructed_name, constructed_kwargs = self.find_model_construction(original, target.model)
-        kwargs = located.write_kwargs or constructed_kwargs
-        if kwargs:
-            values = ", ".join(f"{k}={v}" for k, v in kwargs.items())
-        else:
-            values = ", ".join(f"{k}={k}" for k in keys)
-            self.notes.append(
-                "the inserted values could not be recovered from the original "
-                "statement; check the .values() call in the diff"
-            )
-
-        # RETURNING keeps whatever name the handler bound, so the response
-        # below the patch still works.
-        name = located.write_target or constructed_name or "created"
-        replacement = self.parse_statements(
-            f"result = {self.await_kw}{target.session}.execute(\n"
-            f"    insert({target.model})\n"
+        rejection = _branch_body(self.body[check])
+        if {n for _, n in found} & _referenced_names([self.body[check].body]):
+            # The branch answers with the row that is already there, so look it
+            # up again: the one that won is committed by the time this returns.
+            again = [line for i in lookup for line in self.code(self._bare(i)).splitlines()]
+            rejection = [*again, *rejection]
+        branch = "\n".join("    " + line for line in rejection)
+        elements = ", ".join(f'"{key}"' for key in keys)
+        result = self.result_name(self.write)
+        self.notes.append(
+            f"this change does NOTHING without the unique index on "
+            f"{model}({', '.join(keys)}); the migration ships with the diff "
+            f"and the code change alone is not a fix"
+        )
+        return self.swap(
+            self.write,
+            drop,
+            f"{result} = {self.await_kw}{self.session}.execute(\n"
+            f"    insert({model})\n"
             f"    .values({values})\n"
             f"    .on_conflict_do_nothing(index_elements=[{elements}])\n"
-            f"    .returning({target.model})\n"
+            f"    .returning({model})\n"
             f")\n"
-            f"{name} = result.scalar_one_or_none()\n"
+            f"{name} = {result}.scalar_one_or_none()\n"
             f"if {name} is None:\n"
             f"    # Another request created this row between the lookup and here.\n"
             f"    # The constraint, not the lookup, is what makes that safe.\n"
-            # The handler's own rejection branch, when one was located, so the
-            # response shape does not change under the patch.
-            + self.rejection_or_default(409, "already exists")
-            + "\n"
+            f"{branch}\n",
         )
-        self.notes.append(
-            f"this change does NOTHING without the unique index on "
-            f"{target.model}({', '.join(keys)}); the migration ships with the diff "
-            f"and the code change alone is not a fix"
+
+    def _bare(self, index: int) -> cst.CSTNode:
+        return self.body[index].with_changes(leading_lines=[])
+
+    def _construction(self) -> tuple[int, str, str, str]:
+        """Where ``Model(...)`` is built, its name, the model, and its values."""
+        added = m.extract(
+            self.body[self.write],
+            m.SimpleStatementLine(
+                body=[
+                    m.Expr(
+                        value=m.Call(
+                            func=m.Attribute(attr=m.Name("add")),
+                            args=[m.Arg(value=m.SaveMatchedNode(m.DoNotCare(), "row"))],
+                        )
+                    )
+                ]
+            ),
         )
-        # Drop the now-pointless lookup and its branch as well, when they were
-        # located: leaving them in place is harmless but reads as unfinished.
-        start = located.write
-        end = located.write + 1
-        if located.read is not None and located.read < start:
-            start = located.read
-        # The construction statement is part of what this replaces; without
-        # pulling it into the range it would be left behind, dangling.
-        construction_index = self.find_statement_index(
-            original, lambda st: bool(_model_kwargs(st, target.model))
-        )
-        if construction_index is not None:
-            start = min(start, construction_index)
-            end = max(end, construction_index + 1)
-        updated = self.splice(updated, replacement, start=start, end=end)
-        return super().leave_FunctionDef(original, updated)
+        row = added["row"] if added else None
+        index, name = self.write, "created"
+        if isinstance(row, cst.Name):
+            name = row.value
+            for index in range(self.write - 1, -1, -1):
+                statement = self.body[index]
+                if _assigned_name(statement) == name:
+                    small = cst.ensure_type(statement, cst.SimpleStatementLine).body[0]
+                    row = small.value if isinstance(small, cst.Assign) else None
+                    break
+        if not (isinstance(row, cst.Call) and isinstance(row.func, cst.Name)):
+            raise Bail("the inserted row is not built in this block")
+        values = []
+        for arg in row.args:
+            if arg.keyword is not None:
+                values.append(f"{arg.keyword.value}={self.code(arg.value)}")
+            elif arg.star == "**":
+                values.append(f"**{self.code(arg.value)}")
+            else:
+                raise Bail("the inserted row is built from positional arguments")
+        return index, name, row.func.value, ", ".join(values)
+
+    def _check(self, names: set[str]) -> int:
+        """The branch that rejects because the row exists. The opposite branch,
+        ``if existing is None: insert``, cannot be turned round safely."""
+        check = self.decision if self.decision is not None else self.read
+        statement = self.body[check]
+        if isinstance(statement, cst.If) and leaves(statement) and check != self.write:
+            test = statement.test
+            present = m.Comparison(
+                comparisons=[m.ComparisonTarget(operator=m.IsNot(), comparator=m.Name("None"))]
+            )
+            if m.matches(test, present):
+                test = cst.ensure_type(test, cst.Comparison).left
+            if isinstance(test, cst.Name) and test.value in names:
+                return check
+            if isinstance(test, (cst.Call, cst.Await)) and check == self.read:
+                return check
+        raise Bail("the handler does not reject the request when the row exists")

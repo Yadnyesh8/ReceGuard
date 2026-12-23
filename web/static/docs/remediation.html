@@ -157,6 +157,31 @@ pays for it (<code>latency</code>), and an <code>example</code> written with the
 </tr>
 </tbody>
 </table></div>
+<p>When the table's pick cannot be written for a handler, the next one that fits
+is used, and the notes say why the pick did not:</p>
+<div class="wide" tabindex="0"><table>
+<thead>
+<tr>
+<th>Table's pick</th>
+<th>Tried in order</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Table's pick"><code>atomic_update</code></td>
+<td data-label="Tried in order"><code>atomic_update</code>, <code>select_for_update</code></td>
+</tr>
+<tr>
+<td data-label="Table's pick"><code>optimistic_version</code></td>
+<td data-label="Tried in order"><code>atomic_update</code>, <code>select_for_update</code>, then <code>optimistic_version</code> if the model already has a <code>version</code> column</td>
+</tr>
+<tr>
+<td data-label="Table's pick"><code>insert_on_conflict</code></td>
+<td data-label="Tried in order"><code>insert_on_conflict</code>, <code>advisory_lock</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><code>--strategy NAME</code> skips this and uses only the one you name.</p>
 <p><code>advisory_lock</code> and <code>serializable_retry</code> keep their names. Lock per key, not
 once for everything: <code>verify_patch</code> warns about a lock that makes unrelated
 requests queue.</p>
@@ -172,6 +197,10 @@ if result.rowcount == 0:
 <p>The database evaluates the comparison under its own row lock. No extra lock is
 held, no round trip is added, and there is nothing for a reviewer to object to.
 <code>rowcount == 0</code> now carries the rejection.</p>
+<p>The condition is the handler's own check, negated: <code>if event.seats_left &lt;= 0</code>
+becomes <code>Event.seats_left &gt; 0</code>, and <code>if seat.booked_by is not None</code> becomes
+<code>Seat.booked_by.is_(None)</code>. A check that would mean something else in SQL is not
+translated, and the row is locked instead.</p>
 <h2 id="select_for_update-when-the-decision-cannot-move-into-sql">select_for_update, when the decision cannot move into SQL</h2>
 <p>A predicate the database has never heard of (a pricing engine, a regex, a call
 to another service) cannot go in a <code>WHERE</code> clause. Pushing it there would
@@ -182,6 +211,7 @@ than one row is involved, or you have swapped a race for a deadlock. The
 generated code emits <code>ORDER BY</code> on the primary key for multi-row locks, and a
 deadlock is the worse bug because it fails under exactly the load the fix was
 meant to survive.</p>
+<p>SQLite ignores <code>FOR UPDATE</code>, so this strategy does nothing there.</p>
 <p><code>FOR UPDATE SKIP LOCKED</code> is the queue variant. It is correct for worker-claim
 patterns and <strong>wrong</strong> for the oversell case, since skipping a locked row
 silently changes the semantics.</p>
@@ -211,7 +241,8 @@ lock serialises nothing.</p>
 and increment on success. <code>rowcount == 0</code> means somebody else won: the caller
 retries or gets a 409. This is the same mechanism the web exposes as ETag plus
 <code>If-Match</code>, where a stale validator yields 412 and the client must re-fetch.
-Ships with a migration.</p>
+Ships with a migration. The model also needs the column mapped, which the diff
+does not add.</p>
 <h2 id="serializable_retry">serializable_retry</h2>
 <p>SERIALIZABLE without a retry keeps the data correct, so the scanner suppresses
 it and notes the missing retry instead of reporting a race. This strategy is
@@ -243,7 +274,8 @@ worse than no patch.</p>
 <p>If the handler's shape does not match what a strategy rewrites, or a name the
 new code would need cannot be recovered from the handler, RaceGuard emits <strong>no
 diff</strong> and says why. A patch that does not compile, or one that references an
-invented local, is worse than an obviously missing one.</p>
+invented local, is worse than an obviously missing one. Every rewritten file is
+checked for names it does not define before the diff is shown.</p>
 </article>
 <p class="turn"><a class="next" href="/docs/hygiene.html"><span>Next</span>Hygiene rules</a><a href="https://github.com/Yadnyesh8/ReceGuard/blob/main/docs/remediation.md">This page on GitHub</a></p>
 </main>

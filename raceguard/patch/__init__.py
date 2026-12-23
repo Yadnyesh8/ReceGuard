@@ -17,13 +17,19 @@ worse than no patch.
 
 from __future__ import annotations
 
+import ast
+import builtins
 import difflib
 import logging
+import os
 import re
 import shutil
 import subprocess
+import symtable
 import tempfile
+from collections.abc import Iterator
 from dataclasses import dataclass
+from itertools import chain
 from pathlib import Path
 
 import libcst as cst
@@ -56,7 +62,17 @@ _WHERE_PK = re.compile(r"\.(?:id|pk)\s*==\s*([A-Za-z_][\w.]*)")
 # emits a diff that raises NameError the first time the handler runs.
 _WHERE_COLUMN = r"\.{column}\s*==\s*([A-Za-z_][\w.]*)"
 _COMPARE = re.compile(r"[<>]=?\s*([A-Za-z_][\w.]*)")
-_SESSION = re.compile(r"\b(\w+)\.(?:execute|get|scalar|add|commit)\b")
+_SUBTRACTED = re.compile(r"-=?\s*([\w.]+)\s*$")
+_SESSION = re.compile(r"\b([A-Za-z_][\w.]*)\.(?:execute|get|scalar|add|commit)\b")
+
+# When the table's pick cannot be written for a handler, what to try next. A
+# blind overwrite is only seen inside one handler, where one statement or a row
+# lock closes the gap with no schema change, so those come before a version.
+FALLBACKS: dict[Strategy, tuple[Strategy, ...]] = {
+    "atomic_update": ("atomic_update", "select_for_update"),
+    "insert_on_conflict": ("insert_on_conflict", "advisory_lock"),
+    "optimistic_version": ("atomic_update", "select_for_update", "optimistic_version"),
+}
 
 
 # --------------------------------------------------------------------------
@@ -82,7 +98,7 @@ def build_target(finding: Finding, invariant: Invariant | None) -> PatchTarget:
                 break
     resolved_pk = pk_value is not None
     pk_value = pk_value or f"{model.lower()}_id"
-    amount = _match(_COMPARE, decision) or "qty"
+    amount = _match(_SUBTRACTED, write) or _match(_COMPARE, decision) or "amount"
     session = _match(_SESSION, blob) or "session"
     handler_name = finding.handler.rsplit(":", 1)[-1].rsplit(".", 1)[-1]
 
@@ -103,7 +119,6 @@ def build_target(finding: Finding, invariant: Invariant | None) -> PatchTarget:
         pk_value=pk_value,
         amount=amount,
         lock_key=lock_key,
-        multi_row=(invariant.kind == "conservation") if invariant else False,
         is_async=finding.is_async,
         session=session,
         resolved_key=resolved_pk,
@@ -150,6 +165,84 @@ def _first_model(finding: Finding, blob: str) -> str:
     return "Model"
 
 
+def _python_files(root: Path) -> Iterator[Path]:
+    skipped = {"venv", "node_modules", "site-packages", "__pycache__", "build", "dist"}
+    for folder, folders, files in os.walk(root):
+        folders[:] = sorted(f for f in folders if f not in skipped and not f.startswith("."))
+        yield from (Path(folder, name) for name in sorted(files) if name.endswith(".py"))
+
+
+def _model_shape(model: str, source: Path, root: Path) -> tuple[str | None, set[str], set[str]]:
+    """The primary key, the columns and the computed attributes of ``class model``.
+
+    The key is None when it spans several columns, and ``id`` when the class is
+    not in the project.
+    """
+    declared = re.compile(rf"^class {re.escape(model)}\b", re.MULTILINE)
+    for path in chain([source], _python_files(root)):
+        try:
+            text = path.read_text(encoding="utf-8")
+            if not declared.search(text):
+                continue
+            node = next(
+                n for n in ast.parse(text).body if isinstance(n, ast.ClassDef) and n.name == model
+            )
+        except (OSError, SyntaxError, UnicodeDecodeError, StopIteration):
+            continue
+        keys, columns, computed = [], set(), set()
+        for statement in node.body:
+            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                computed.add(statement.name)
+                continue
+            name: ast.expr
+            if isinstance(statement, ast.AnnAssign):
+                name = statement.target
+            elif isinstance(statement, ast.Assign):
+                name = statement.targets[0]
+            else:
+                continue
+            if isinstance(name, ast.Name):
+                columns.add(name.id)
+                if statement.value and "primary_key=True" in ast.unparse(statement.value):
+                    keys.append(name.id)
+        if columns:
+            return (keys[0] if len(keys) == 1 else None if keys else "id"), columns, computed
+    return "id", set(), set()
+
+
+def _undefined(source: str) -> set[str]:
+    """Names some scope reads as a global that the module never defines."""
+    module = symtable.symtable(source, "<patch>", "exec")
+    known = {*dir(builtins), "__file__"}
+    used: set[str] = set()
+    scopes = [module]
+    while scopes:
+        scope = scopes.pop()
+        scopes.extend(scope.get_children())
+        for symbol in scope.get_symbols():
+            if scope is module or symbol.is_declared_global():
+                if symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace():
+                    known.add(symbol.get_name())
+            if symbol.is_referenced() and (scope is module or symbol.is_global()):
+                used.add(symbol.get_name())
+    return used - known
+
+
+def _rewrite(strategy: Strategy, path: Path, source: str, target: PatchTarget):
+    """The rewritten file and its notes. The file comes back unchanged when the
+    strategy does not fit, or when the result would name something undefined."""
+    command = COMMANDS[strategy](CodemodContext(filename=str(path)), target)
+    try:
+        changed = command.transform_module(cst.parse_module(source)).code
+        missing = _undefined(changed) - _undefined(source)
+    except Exception as exc:  # noqa: BLE001 - a failed codemod is a no-diff, not a crash
+        log.warning("codemod %s failed on %s: %r", strategy, path, exc)
+        return source, [f"the transformation could not be applied cleanly: {exc!r}"]
+    if missing:
+        return source, [f"the rewrite would leave {', '.join(sorted(missing))} undefined"]
+    return changed, command.notes
+
+
 def _match(pattern: re.Pattern[str], text: str) -> str | None:
     found = pattern.search(text or "")
     return found.group(1) if found else None
@@ -170,6 +263,11 @@ def migration_for(
     if decision.strategy == "optimistic_version":
         return migration_ops.version_column(table, column=target.version_column)
     return None
+
+
+def _override(strategy: Strategy, why: str) -> Decision:
+    _cost, prefer_when, migration = COSTS[strategy]
+    return Decision(strategy=strategy, reason=f"{why} {prefer_when}.", needs_migration=migration)
 
 
 def propose(
@@ -202,41 +300,46 @@ def propose(
         )
     decision = choose(finding, invariant)
     target = build_target(finding, invariant)
-    alternatives = ranked(finding, invariant, decision.strategy, _names(target))
     if strategy is not None and strategy != decision.strategy:
         if strategy not in COSTS:
             raise UsageError(f"unknown strategy {strategy!r}", hint="one of: " + ", ".join(COSTS))
-        _cost, prefer_when, migration = COSTS[strategy]
-        decision = Decision(
-            strategy=strategy,
-            reason=(
-                f"chosen over the table's pick ({decision.strategy}). Prefer it when {prefer_when}."
-            ),
-            needs_migration=migration,
+        decision = _override(
+            strategy, f"chosen over the table's pick ({decision.strategy}). Prefer it when"
         )
-        alternatives = ranked(finding, invariant, strategy, _names(target))
 
     source_path = root / finding.read_site.file
     if not source_path.is_file():
         raise ConfigError(f"cannot patch {finding.read_site.file}: file not found under {root}")
     original = source_path.read_text(encoding="utf-8")
+    target.pk, columns, computed = _model_shape(target.model, source_path, root)
+    target.computed = frozenset(computed)
 
-    command_class = COMMANDS.get(decision.strategy)
     new_source = original
     notes: list[str] = []
-    if command_class is None:
+    if decision.strategy not in COMMANDS:
         notes.append(
             f"{decision.strategy} has no automatic rewrite; apply it by hand as the "
             f"rationale describes, then run verify_patch"
         )
     else:
-        command = command_class(CodemodContext(filename=str(source_path)), target)
-        try:
-            new_source = command.transform_module(cst.parse_module(original)).code
-        except Exception as exc:  # noqa: BLE001 - a failed codemod is a no-diff, not a crash
-            log.warning("codemod %s failed on %s: %r", decision.strategy, source_path, exc)
-            command.notes.append(f"the transformation could not be applied cleanly: {exc!r}")
-        notes.extend(command.notes)
+        order = (strategy,) if strategy else FALLBACKS.get(decision.strategy, (decision.strategy,))
+        for option in order:
+            if option == "optimistic_version" and not strategy:
+                if target.version_column not in columns:
+                    notes.append(f"optimistic_version: {target.model} has no version column")
+                    continue
+            new_source, details = _rewrite(option, source_path, original, target)
+            if new_source != original:
+                notes.extend(details)
+                if option != decision.strategy:
+                    decision = _override(
+                        option,
+                        f"used here instead of the table's pick ({decision.strategy}). "
+                        f"It fits when",
+                    )
+                break
+            notes.extend(f"{option}: {detail}" for detail in details)
+    alternatives = ranked(finding, invariant, decision.strategy, _names(target))
 
     diff = "".join(
         difflib.unified_diff(
@@ -262,7 +365,7 @@ def propose(
             "(with_for_update on that read), or move the check and the write "
             "into one conditional UPDATE"
         )
-    if not diff and command_class is not None:
+    if not diff and decision.strategy in COMMANDS:
         notes.append(
             "no textual change was produced; the handler shape did not match what "
             "this strategy rewrites, so nothing is proposed rather than something "
