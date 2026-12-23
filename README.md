@@ -330,4 +330,4 @@ pages from this README and `docs/`.
 
 ## Licence
 
-[MIT](LICENSE). The website's heading font keeps [its own licence](web/static/Lineal-LICENSE.txt).
+RaceGuard has no open source licence. The website's heading font keeps [its own licence](web/static/Lineal-LICENSE.txt).

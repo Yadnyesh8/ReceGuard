@@ -11,7 +11,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Licence
 
-- RaceGuard is now under the MIT licence, which replaces Apache-2.0.
+- RaceGuard no longer has an open source licence.
 
 ### Added
 

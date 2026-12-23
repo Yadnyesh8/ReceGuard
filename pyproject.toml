@@ -8,8 +8,6 @@ dynamic = ["version"]
 description = "Find, prove, and repair atomicity violations in Python HTTP handlers."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
-license-files = ["LICENSE"]
 authors = [{ name = "RaceGuard" }]
 keywords = ["race-condition", "concurrency", "static-analysis", "fastapi", "postgresql"]
 classifiers = [
@@ -83,7 +81,6 @@ include = [
   "/examples",
   "/docs",
   "/README.md",
-  "/LICENSE",
   "/CHANGELOG.md",
   "/pyproject.toml",
 ]
