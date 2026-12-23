@@ -91,7 +91,7 @@ Everything here has a default, so add a line only to change one.
 | `app.source_root` | `.` | where `fix --rule missing_rate_limit` writes the limiter |
 | `app.env` | `{}` | extra environment variables for the app under test |
 | `app.reset` | unset | live mode: `POST /admin/reset` (or `/path`) or a shell command run before every burst |
-| `app.python` | the running one | live mode: the interpreter that runs uvicorn |
+| `app.python` | the project's `.venv` or `venv`, else the running one | live mode: the interpreter that runs uvicorn |
 | `database.template_name` | `rg_template` | name of the migrated database each trial is copied from |
 | `defaults.run_budget_s` | 1800 | wall clock cap for a whole run, across all targets |
 | `governor.refill_per_second` | 20 | sustained outbound request rate |

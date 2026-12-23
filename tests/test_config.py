@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
 import pydantic
 import pytest
 import yaml
@@ -152,3 +155,16 @@ def test_target_with_a_path_parameter_serves_the_scanned_template():
     assert not target.serves("POST /teams/{team_id}")
     assert not target.serves("POST /teams/{team_id}/members/{member_id}")
     assert not target.serves(None)
+
+
+def test_the_app_runs_in_the_projects_own_virtualenv(tmp_path):
+    config = tmp_path / "raceguard.yaml"
+    config.write_text("version: 1\napp: {module: 'main:app'}\ntargets: []\n")
+    assert load_config(config).interpreter == sys.executable
+    inside = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+    python = tmp_path.joinpath(".venv", *inside)
+    python.parent.mkdir(parents=True)
+    python.touch()
+    assert load_config(config).interpreter == str(python)
+    config.write_text("version: 1\napp: {module: 'main:app', python: /opt/py}\ntargets: []\n")
+    assert load_config(config).interpreter == "/opt/py"

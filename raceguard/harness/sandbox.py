@@ -24,7 +24,6 @@ import shlex
 import shutil
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 from collections import Counter
@@ -202,7 +201,7 @@ def booted(config: Config, app_root: Path, *, timeout_s: float = 30.0) -> Iterat
     with log_path.open("wb") as log:
         proc = subprocess.Popen(
             [
-                config.app.python or sys.executable,
+                config.interpreter,
                 "-m",
                 "uvicorn",
                 config.app.module,
@@ -267,6 +266,8 @@ async def reset(client: httpx.AsyncClient, config: Config, app_root: Path) -> No
             raise InfrastructureError(f"reset hook {hook!r} returned {response.status_code}")
         return
     env = {**os.environ, **config.app.env}
+    # `python seed.py` and `alembic` mean the app's, activated or not.
+    env["PATH"] = os.pathsep.join([str(Path(config.interpreter).parent), env.get("PATH", "")])
     done = subprocess.run(
         shlex.split(hook), cwd=app_root, env=env, capture_output=True, timeout=120
     )

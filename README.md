@@ -144,14 +144,22 @@ pass `--baseline`. See [docs/ci.md](docs/ci.md).
 
 ### As an MCP server
 
+One command, no key and nothing to install first except
+[uv](https://docs.astral.sh/uv/getting-started/installation/):
+
 ```bash
-raceguard mcp install claude-code --write      # also: claude-desktop, cursor, vscode
-raceguard mcp serve --transport http --port 8765   # hosted, with RACEGUARD_MCP_TOKENS
+claude mcp add -s user raceguard -- uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp serve
 ```
 
-Every path is sandboxed to the project root, verification is budgeted per
-client, and `/healthz`, `/readyz` and `/metrics` are there for whoever runs
-it. Over HTTP, `verify_handler` needs a token with the `verify` scope. To host a
+For Cursor, VS Code or Claude Desktop, run this in the project folder:
+
+```bash
+uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp install cursor --write   # or vscode, claude-desktop
+```
+
+It runs on your machine, on the project you have open. Every path is sandboxed to the project root, verification is budgeted per
+client. To host it for a team instead, `raceguard mcp serve --transport http`
+adds `/healthz`, `/readyz` and `/metrics`. Over HTTP, `verify_handler` needs a token with the `verify` scope. To host a
 scan-only server for free, see [On Render](docs/mcp.md#on-render). Everything
 else is in [docs/mcp.md](docs/mcp.md).
 

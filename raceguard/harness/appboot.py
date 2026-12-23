@@ -126,7 +126,8 @@ def _reload_app_modules(module_path: str, source_root: Path) -> Any:
     except ImportError as exc:
         raise TargetConfigError(
             f"could not import {module_name!r} for inprocess mode: {exc}",
-            hint="check app.module in raceguard.yaml, and that the project is importable",
+            hint="check app.module in raceguard.yaml. If a dependency of the app is what is "
+            "missing, use verify_finding, which runs the app in the project's own .venv",
         ) from exc
     try:
         return getattr(module, attribute)

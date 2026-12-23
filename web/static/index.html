@@ -195,24 +195,19 @@ jobs:
       <caption>What your agent can call</caption>
       <tbody>
         <tr><th scope="row">analyze_handler</th><td>Finds the races</td><td>instant</td></tr>
-        <tr><th scope="row">verify_handler</th><td>Proves one on a real database</td><td>about 15 s</td></tr>
+        <tr><th scope="row">verify_finding</th><td>Proves one by running your app</td><td>seconds</td></tr>
+        <tr><th scope="row">verify_patch</th><td>Tests your app again after a fix</td><td>seconds</td></tr>
+        <tr><th scope="row">verify_handler</th><td>Proves one on PostgreSQL</td><td>about 15 s</td></tr>
         <tr><th scope="row">suggest_fix</th><td>Returns a diff, writes nothing</td><td>instant</td></tr>
         <tr><th scope="row">check_hygiene</th><td>Idempotency and rate limits</td><td>instant</td></tr>
-        <tr><th scope="row">get_finding</th><td>Looks up one finding</td><td>instant</td></tr>
         <tr><th scope="row">list_targets</th><td>Lists what can be proven</td><td>instant</td></tr>
-        <tr><th scope="row">get_run</th><td>Reads an earlier run</td><td>instant</td></tr>
         <tr><th scope="row">doctor</th><td>Checks your setup</td><td>seconds</td></tr>
       </tbody>
     </table>
     </div>
     <ol>
       <li>
-        <h3>Install it</h3>
-        <div class="copy"><pre tabindex="0"><code>pip install "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"</code></pre></div>
-        <p>Python 3.11 to 3.13. Docker is only needed for the proof step.</p>
-      </li>
-      <li>
-        <h3>Connect your editor</h3>
+        <h3>Connect it</h3>
         <label class="pick">Editor
           <select id="editor">
             <option value="claude-code">Claude Code</option>
@@ -221,13 +216,14 @@ jobs:
             <option value="claude-desktop">Claude Desktop</option>
           </select>
         </label>
-        <div class="copy"><pre tabindex="0"><code id="editor-command">raceguard mcp install claude-code --write</code></pre></div>
-        <p>Run it from your project folder. The server can't read outside that folder.</p>
+        <div class="copy"><pre tabindex="0"><code id="editor-command">claude mcp add -s user raceguard -- uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp serve</code></pre></div>
+        <p id="editor-note">Run it once and it works in every project.</p>
+        <p>No account and no key. It runs on your machine and can't read outside the project folder. You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, which fetches the rest.</p>
       </li>
       <li>
         <h3>Ask for it</h3>
         <div class="copy"><pre tabindex="0"><code>Check my handlers for race conditions, prove the worst one, and show me the patch.</code></pre></div>
-        <p>It never edits your files over MCP. You apply a patch with <code>raceguard fix --apply</code>, which tests it again and keeps it only if your own tests pass.</p>
+        <p>It never edits your files over MCP. You apply a patch with <code style="white-space: nowrap">raceguard fix --apply</code>, which tests it again and keeps it only if your own tests pass.</p>
       </li>
     </ol>
   </div>

@@ -84,13 +84,20 @@
 <p>RaceGuard speaks MCP so an agent can find a race, prove it, and get a patch
 without leaving the editor. Two transports, one server.</p>
 <h2 id="for-an-editor-stdio">For an editor (stdio)</h2>
-<div class="copy"><pre tabindex="0"><code>pip install &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot;
-raceguard mcp install claude-code --write     # or claude-desktop, cursor, vscode
+<p>With <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> there is
+nothing else to install, and no key. For Claude Code, once for every project:</p>
+<div class="copy"><pre tabindex="0"><code>claude mcp add -s user raceguard -- uvx --from &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot; raceguard mcp serve
 </code></pre></div>
-<p><code>install</code> prints the host's config snippet, or writes it with <code>--write</code>,
-using the absolute path of this interpreter's <code>raceguard</code> so the host does not
-depend on PATH. Claude Code users can also run
-<code>claude mcp add raceguard -- $(which raceguard) mcp serve</code>.</p>
+<p>For the others, in the project folder:</p>
+<div class="copy"><pre tabindex="0"><code>uvx --from &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot; raceguard mcp install cursor --write     # or vscode, claude-desktop
+</code></pre></div>
+<p><code>install</code> prints the host's config snippet, or writes it with <code>--write</code>. From a
+<code>pip install</code> it writes the absolute path of that environment's <code>raceguard</code>, so
+the host does not depend on PATH.</p>
+<p><code>verify_finding</code> and <code>verify_patch</code> boot your app with the <code>.venv</code> or <code>venv</code>
+beside <code>raceguard.yaml</code>, or with <code>app.python</code> if you set it. That environment
+needs <code>uvicorn</code>. <code>verify_handler</code> imports the app into RaceGuard's own process
+instead, so it only works when RaceGuard is installed beside the app.</p>
 <p>Every path an agent passes is resolved inside the project root (the working
 directory, or <code>RACEGUARD_MCP_ROOT</code>) and anything that escapes, symlinks
 included, is refused with a hint. <code>--allow-any-path</code> lifts that for a local

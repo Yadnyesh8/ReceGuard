@@ -107,7 +107,14 @@ for (const id of links.keys()) watcher.observe(document.getElementById(id));
 // --------------------------------------------------------------------- install
 
 $("#editor").addEventListener("change", (event) => {
-  $("#editor-command").textContent = `raceguard mcp install ${event.target.value} --write`;
+  const uvx = `uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp`;
+  const claude = event.target.value === "claude-code";
+  $("#editor-command").textContent = claude
+    ? `claude mcp add -s user raceguard -- ${uvx} serve`
+    : `${uvx} install ${event.target.value} --write`;
+  $("#editor-note").textContent = claude
+    ? "Run it once and it works in every project."
+    : "Run it in your project folder, then restart the editor.";
 });
 
 // --------------------------------------------------- accounts and hosted access

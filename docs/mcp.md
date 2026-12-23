@@ -5,15 +5,27 @@ without leaving the editor. Two transports, one server.
 
 ## For an editor (stdio)
 
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) there is
+nothing else to install, and no key. For Claude Code, once for every project:
+
 ```
-pip install "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"
-raceguard mcp install claude-code --write     # or claude-desktop, cursor, vscode
+claude mcp add -s user raceguard -- uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp serve
 ```
 
-`install` prints the host's config snippet, or writes it with `--write`,
-using the absolute path of this interpreter's `raceguard` so the host does not
-depend on PATH. Claude Code users can also run
-`claude mcp add raceguard -- $(which raceguard) mcp serve`.
+For the others, in the project folder:
+
+```
+uvx --from "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard" raceguard mcp install cursor --write     # or vscode, claude-desktop
+```
+
+`install` prints the host's config snippet, or writes it with `--write`. From a
+`pip install` it writes the absolute path of that environment's `raceguard`, so
+the host does not depend on PATH.
+
+`verify_finding` and `verify_patch` boot your app with the `.venv` or `venv`
+beside `raceguard.yaml`, or with `app.python` if you set it. That environment
+needs `uvicorn`. `verify_handler` imports the app into RaceGuard's own process
+instead, so it only works when RaceGuard is installed beside the app.
 
 Every path an agent passes is resolved inside the project root (the working
 directory, or `RACEGUARD_MCP_ROOT`) and anything that escapes, symlinks

@@ -517,6 +517,15 @@ def test_install_write_merges_into_an_existing_file(tmp_path: Path):
     assert set(merged["mcpServers"]) == {"other", "raceguard"}
 
 
+def test_install_from_uvx_writes_uvx_and_not_its_cache(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("sys.prefix", "/home/me/.cache/uv/archive-v0/abc123")
+    monkeypatch.setattr("shutil.which", lambda name: f"/home/me/.local/bin/{name}")
+    entry = snippet("cursor", tmp_path)["mcpServers"]["raceguard"]
+    assert entry["command"] == "/home/me/.local/bin/uvx"
+    assert "archive-v0" not in json.dumps(entry)
+    assert entry["args"][-3:] == ["raceguard", "mcp", "serve"]
+
+
 def test_install_refuses_an_unknown_host():
     with pytest.raises(UsageError):
         install("emacs")

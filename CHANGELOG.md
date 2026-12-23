@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- The MCP server connects with one `uvx` command, with no install and no key.
+  Live checks boot the app with the project's own `.venv` when it has one, and
+  `raceguard mcp install` run through uvx writes a uvx command.
 - Checking local code on a remote MCP server. With `CLOUD_API_URL` and
   `CLOUD_API_KEY` set, the local server packages the project, uploads it once,
   sends only later changes, and runs the tools there. Adds

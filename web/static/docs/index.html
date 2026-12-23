@@ -185,12 +185,16 @@ below is what it sets up, for when you want to do it by hand.</p>
 codebase with existing findings: <code>raceguard baseline write</code>, commit the file,
 pass <code>--baseline</code>. See <a href="/docs/ci.html">docs/ci.md</a>.</p>
 <h3 id="as-an-mcp-server">As an MCP server</h3>
-<div class="copy"><pre tabindex="0"><code class="language-bash">raceguard mcp install claude-code --write      # also: claude-desktop, cursor, vscode
-raceguard mcp serve --transport http --port 8765   # hosted, with RACEGUARD_MCP_TOKENS
+<p>One command, no key and nothing to install first except
+<a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">claude mcp add -s user raceguard -- uvx --from &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot; raceguard mcp serve
 </code></pre></div>
-<p>Every path is sandboxed to the project root, verification is budgeted per
-client, and <code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code> are there for whoever runs
-it. Over HTTP, <code>verify_handler</code> needs a token with the <code>verify</code> scope. To host a
+<p>For Cursor, VS Code or Claude Desktop, run this in the project folder:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">uvx --from &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot; raceguard mcp install cursor --write   # or vscode, claude-desktop
+</code></pre></div>
+<p>It runs on your machine, on the project you have open. Every path is sandboxed to the project root, verification is budgeted per
+client. To host it for a team instead, <code>raceguard mcp serve --transport http</code>
+adds <code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code>. Over HTTP, <code>verify_handler</code> needs a token with the <code>verify</code> scope. To host a
 scan-only server for free, see <a href="/docs/mcp.html#on-render">On Render</a>. Everything
 else is in <a href="/docs/mcp.html">docs/mcp.md</a>.</p>
 <h3 id="as-a-pre-commit-hook">As a pre-commit hook</h3>

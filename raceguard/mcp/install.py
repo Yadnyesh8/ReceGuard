@@ -3,7 +3,8 @@
 Each host keeps its own file and its own shape. The command is the absolute
 path of this interpreter's ``raceguard`` executable, so the host does not
 depend on the shell PATH of whatever launched it; falling back to
-``python -m raceguard.cli`` when the console script is missing.
+``python -m raceguard.cli`` when the console script is missing. Run through uvx,
+that path is a cache entry uv may delete, so uvx itself is the command instead.
 """
 
 from __future__ import annotations
@@ -11,15 +12,21 @@ from __future__ import annotations
 import json
 import os
 import platform
+import shlex
+import shutil
 import sys
 from pathlib import Path
 
 from ..errors import UsageError
 
+PACKAGE = "raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard"
 HOSTS = ("claude-desktop", "claude-code", "cursor", "vscode")
 
 
 def launch_command() -> tuple[str, list[str]]:
+    uvx = shutil.which("uvx")
+    if uvx and "archive-v0" in Path(sys.prefix).parts:
+        return uvx, ["--from", PACKAGE, "raceguard", "mcp", "serve"]
     executable = Path(sys.executable).parent / ("raceguard.exe" if os.name == "nt" else "raceguard")
     if executable.is_file():
         return str(executable), ["mcp", "serve"]
@@ -73,7 +80,7 @@ def install(
         note = f"\n# add this to {target}"
         if host == "claude-code":
             command, args = launch_command()
-            note += f"\n# or: claude mcp add raceguard -- {command} {' '.join(args)}"
+            note += f"\n# or: claude mcp add raceguard -- {shlex.join([command, *args])}"
         return rendered + note, None
 
     existing: dict = {}

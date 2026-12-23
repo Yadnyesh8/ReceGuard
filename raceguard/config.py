@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import sysconfig
 from collections.abc import Mapping
 from pathlib import Path
@@ -332,6 +333,19 @@ class Config(BaseModel):
     @property
     def root(self) -> Path:
         return Path(self.path).parent if self.path else Path.cwd()
+
+    @property
+    def interpreter(self) -> str:
+        """What boots the app: ``app.python``, else the project's own virtualenv,
+        else ours. Run through uvx, ours has none of the app's dependencies."""
+        if self.app.python:
+            return self.app.python
+        inside = ("Scripts", "python.exe") if os.name == "nt" else ("bin", "python")
+        for name in (".venv", "venv"):
+            candidate = self.root.absolute().joinpath(name, *inside)
+            if candidate.is_file():
+                return str(candidate)
+        return sys.executable
 
     def target(self, target_id: str) -> Target:
         for t in self.targets:
