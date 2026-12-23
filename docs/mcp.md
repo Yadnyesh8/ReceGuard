@@ -63,7 +63,7 @@ The endpoints:
 
 The server refuses to start over HTTP with no tokens unless
 `--allow-anonymous` is set, and refuses anonymous on any non-loopback host
-outright; that flag exists for a reverse proxy that terminates auth on
+unless it is a scan-only [public server](#on-render); that flag exists for a reverse proxy that terminates auth on
 `127.0.0.1`. Tokens are `token` or `token:scope+scope`, comma separated,
 compared in constant time, and never logged; the budget is keyed by a hash of
 the token so one client cannot spend another's.
@@ -152,10 +152,28 @@ server's user. See [Security](security.md) before sharing one between teams.
 
 ## On Render
 
-Render's free web service has no Docker daemon, so `verify_handler` stays off
-and the service is a scanner for the shop example, which
-`deploy/render/Dockerfile` builds into the image. It needs no card or GitHub
-link. In the Render dashboard, create a web service and choose:
+`deploy/render/Dockerfile` is a public server: connecting takes the URL and
+nothing else.
+
+```
+claude mcp add --transport http raceguard https://raceguard-mcp.onrender.com/mcp
+```
+
+Other clients take the same address in their config, as `serverUrl` in
+Antigravity and `url` in Cursor.
+
+A remote server cannot open files on your machine, so the agent sends it the
+route files and the modules they call. It returns findings and a diff for each
+fix. It never runs the code, so it cannot prove a race. For that, use the local
+server above. What you send is deleted after the call, or after 30 minutes
+without use if the agent stored it with `upload_workspace`.
+
+Because anyone can connect, `RACEGUARD_MCP_PUBLIC=true` fixes the rest: no
+verification, 1 MB, 200 KB a file and 200 files at a time, 60 calls a minute for
+each address, and one scan at a time in a separate process with an empty
+environment and time and memory limits. Tokens are ignored.
+
+To run your own, create a web service in the Render dashboard:
 
 | Field | Value |
 |---|---|
@@ -165,20 +183,9 @@ link. In the Render dashboard, create a web service and choose:
 | Dockerfile Path | `deploy/render/Dockerfile` |
 | Instance Type | Free |
 | Health Check Path | `/healthz` |
-| Environment | `RACEGUARD_MCP_TOKENS` set to a long random token |
 
-The server listens on the `PORT` Render assigns. Clients connect to the service
-URL with `/mcp` on the end:
-
-```
-claude mcp add --transport http raceguard https://SERVICE.onrender.com/mcp \
-  --header "Authorization: Bearer YOUR-TOKEN"
-```
-
-A public repository URL does not auto-deploy, so redeploy by hand to pick up new
-commits. Free services sleep after 15 minutes without traffic and take about a
-minute to wake, so the first call after a quiet spell may time out and need a
-retry.
+Free services sleep after 15 minutes without traffic. The first call after that
+can take a minute or time out, so try it again. Later ones take a few seconds.
 
 ## Tools
 
@@ -311,6 +318,7 @@ from a terminal, which reverifies and runs your tests before keeping it.
 | `RACEGUARD_MCP_ALLOW_ANY_PATH` | `false` | disable the sandbox (stdio only) |
 | `RACEGUARD_MCP_TOKENS` | empty | bearer tokens; `:verify` allows `verify_handler` |
 | `RACEGUARD_MCP_ALLOW_ANONYMOUS` | `false` | HTTP without tokens, loopback only |
+| `RACEGUARD_MCP_PUBLIC` | `false` | HTTP for anyone, on any host: scans code they send, never runs it |
 | `RACEGUARD_MCP_ALLOWED_HOSTS` | bind host | DNS rebinding allowlist |
 | `RACEGUARD_MCP_SESSION_CAP`, `_TARGET_CAP`, `_MAX_VERIFIES` | 20, 6, 1 | budgets |
 | `RACEGUARD_MCP_SESSION_WINDOW` | 86400 | seconds the per-client cap covers |

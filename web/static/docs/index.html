@@ -192,7 +192,12 @@ pass <code>--baseline</code>. See <a href="/docs/ci.html">docs/ci.md</a>.</p>
 <p>For Cursor, VS Code or Claude Desktop, run this in the project folder:</p>
 <div class="copy"><pre tabindex="0"><code class="language-bash">uvx --from &quot;raceguard-cli[harness,mcp] @ git+https://github.com/Yadnyesh8/ReceGuard&quot; raceguard mcp install cursor --write   # or vscode, claude-desktop
 </code></pre></div>
-<p>It runs on your machine, on the project you have open. Every path is sandboxed to the project root, verification is budgeted per
+<p>Or connect to the hosted server with nothing but its address. Your agent sends it
+the files to check. It finds races and suggests fixes, but does not run your app
+to prove them:</p>
+<div class="copy"><pre tabindex="0"><code class="language-bash">claude mcp add --transport http raceguard https://raceguard-mcp.onrender.com/mcp
+</code></pre></div>
+<p>The local server works on the project you have open. Every path is sandboxed to the project root, verification is budgeted per
 client. To host it for a team instead, <code>raceguard mcp serve --transport http</code>
 adds <code>/healthz</code>, <code>/readyz</code> and <code>/metrics</code>. Over HTTP, <code>verify_handler</code> needs a token with the <code>verify</code> scope. To host a
 scan-only server for free, see <a href="/docs/mcp.html#on-render">On Render</a>. Everything

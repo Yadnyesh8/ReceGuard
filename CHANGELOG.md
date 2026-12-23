@@ -15,6 +15,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- A public mode for the hosted MCP server, `RACEGUARD_MCP_PUBLIC`, which
+  `deploy/render/Dockerfile` turns on. Clients connect with the URL alone and
+  send the code to scan. It never runs that code.
 - The MCP server connects with one `uvx` command, with no install and no key.
   Live checks boot the app with the project's own `.venv` when it has one, and
   `raceguard mcp install` run through uvx writes a uvx command.

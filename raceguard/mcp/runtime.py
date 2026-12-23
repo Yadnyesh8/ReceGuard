@@ -8,7 +8,7 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 
-from ..cloud.workspace_manager import WorkspaceManager
+from ..cloud.workspace_manager import MAX_PER_CLIENT, PUBLIC_WORKSPACES, WorkspaceManager
 from ..contracts import PerfSample
 from ..sync.client import CloudClient
 from .budget import Budget
@@ -106,9 +106,12 @@ class Runtime:
         return cls(
             settings=settings,
             workspaces=WorkspaceManager(
-                settings.workspace_dir, ttl_s=settings.workspace_ttl_s, limits=settings.limits
+                settings.workspace_dir,
+                ttl_s=settings.workspace_ttl_s,
+                limits=settings.limits,
+                max_per_client=PUBLIC_WORKSPACES if settings.public else MAX_PER_CLIENT,
             )
-            if http and settings.workspaces_enabled and settings.tokens
+            if http and settings.workspaces_enabled and (settings.tokens or settings.public)
             else None,
             cloud=CloudClient(
                 settings.cloud_api_url, settings.cloud_api_key, limits=settings.limits

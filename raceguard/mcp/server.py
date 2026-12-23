@@ -18,7 +18,7 @@ from mcp.server.transport_security import DEFAULT_MAX_REQUEST_BODY_SIZE
 from .. import __version__ as TOOL_VERSION
 from ..sync.packager import MB
 from . import http as http_surface
-from . import prompts, resources, tools
+from . import isolate, prompts, resources, tools
 from .auth import StaticTokenVerifier
 from .runtime import Runtime
 from .settings import MCPSettings
@@ -35,6 +35,14 @@ HOSTED_INSTRUCTIONS = (
     " This server cannot see your disk. Run `raceguard upload-workspace <repo_path>` or call "
     "upload_workspace, then pass the returned workspace_id to every tool. After an edit, sync "
     "the changed files (the same command, or update_workspace_files) before verify_patch."
+)
+PUBLIC_INSTRUCTIONS = (
+    "RaceGuard finds read-decide-write races in Python HTTP handlers and suggests fixes. It "
+    "cannot see your disk: read the route files and the modules they call, and pass them in "
+    "`files`, or send them once with upload_workspace and pass the workspace_id. Keep paths "
+    "relative to the project root so imports resolve. Leave out .env files and keys. A finding "
+    "is a suspicion, not a proof; proving one means running the app, which only the local "
+    "install does. suggest_fix returns a diff for you to apply."
 )
 
 
@@ -70,10 +78,16 @@ def build(settings: MCPSettings) -> tuple[Any, Runtime]:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     runtime = Runtime.from_settings(settings)
     instructions = INSTRUCTIONS + (HOSTED_INSTRUCTIONS if runtime.workspaces else "")
+    if settings.public:
+        instructions = PUBLIC_INSTRUCTIONS
     mcp = MCPServer("raceguard", instructions=instructions, version=TOOL_VERSION)
     tools.register(mcp, runtime)
-    resources.register(mcp, runtime)
-    prompts.register(mcp, runtime)
+    if settings.public:
+        for name in ("get_run", "verify_handler"):
+            mcp.remove_tool(name)
+    else:
+        resources.register(mcp, runtime)
+        prompts.register(mcp, runtime)
     if settings.transport == "http":
         http_surface.register_routes(mcp, runtime)
     return mcp, runtime
@@ -86,6 +100,8 @@ def build_http_app(settings: MCPSettings):
     mcp, runtime = build(settings)
     if runtime.workspaces is not None:
         _hide_server_secrets()
+    if settings.public:
+        isolate.warm()
     # DNS rebinding protection compares the request's Host header against an
     # allowlist. That is worth enforcing for a loopback listener, which is the
     # case the attack targets: a malicious page resolving a name to 127.0.0.1

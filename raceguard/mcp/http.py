@@ -13,7 +13,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -169,6 +171,9 @@ def _register_workspace_routes(mcp, workspaces: WorkspaceManager) -> None:
         return Response(status_code=204)
 
 
+PUBLIC_CALLS_PER_MINUTE = 60
+
+
 class HostedApp:
     """ASGI wrapper: bearer auth and body limits on the paths that carry code,
     workspace cleanup while running, drain on shutdown."""
@@ -185,6 +190,8 @@ class HostedApp:
         self.runtime = runtime
         self.verifier = verifier
         self.protected_path = protected_path
+        self.minute = 0
+        self.calls: Counter[str] = Counter()
         self.uploads = RequestBodyLimitMiddleware(app, runtime.settings.limits.max_total_bytes + MB)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -202,6 +209,10 @@ class HostedApp:
             if identity is None:
                 await _unauthorized(send)
                 return
+            if self.runtime.settings.public and not self._within_rate(scope):
+                busy = JSONResponse({"error": "rate limited"}, 429, {"retry-after": "60"})
+                await busy(scope, receive, send)  # type: ignore[arg-type]
+                return
             client, scopes = identity
             client_token = current_client.set(client)
             scopes_token = current_scopes.set(scopes)
@@ -215,6 +226,19 @@ class HostedApp:
                 current_client.reset(client_token)
             return
         await self.app(scope, receive, send)
+
+    def _within_rate(self, scope: Scope) -> bool:
+        address = (scope.get("client") or ("unknown", 0))[0]
+        if os.environ.get("RENDER"):
+            # Cloudflare sets this in front of Render and replaces a visitor's own.
+            # Anywhere else it could be forged, so there only the connection counts.
+            sent = dict(scope.get("headers", [])).get(b"cf-connecting-ip", b"")
+            address = sent.decode("latin-1") or address
+        minute = int(time.time() // 60)
+        if minute != self.minute:
+            self.minute, self.calls = minute, Counter()
+        self.calls[address] += 1
+        return self.calls[address] <= PUBLIC_CALLS_PER_MINUTE
 
     async def _sweep(self) -> None:
         workspaces = self.runtime.workspaces
@@ -235,6 +259,9 @@ class HostedApp:
         # First, because the proxy this mode exists for forwards the header it
         # authenticated, and that token means nothing to an empty verifier.
         if anonymous and self.runtime.settings.allow_anonymous and not self.verifier.configured:
+            if self.runtime.settings.public:
+                # No accounts and changing addresses: the unguessable id is the key.
+                return "public", frozenset()
             client = scope.get("client") or ("anon", 0)
             return f"anon_{client[0]}", frozenset()
         header = b""

@@ -154,7 +154,7 @@ docker run --rm -p 8765:8765 \
 </table></div>
 <p>The server refuses to start over HTTP with no tokens unless
 <code>--allow-anonymous</code> is set, and refuses anonymous on any non-loopback host
-outright; that flag exists for a reverse proxy that terminates auth on
+unless it is a scan-only <a href="#on-render">public server</a>; that flag exists for a reverse proxy that terminates auth on
 <code>127.0.0.1</code>. Tokens are <code>token</code> or <code>token:scope+scope</code>, comma separated,
 compared in constant time, and never logged; the budget is keyed by a hash of
 the token so one client cannot spend another's.</p>
@@ -244,10 +244,22 @@ recently used goes first. The registry lives in the process, so run one replica.
 <p>Anyone whose key has the <code>verify</code> scope can run code on the server as the
 server's user. See <a href="/docs/security.html">Security</a> before sharing one between teams.</p>
 <h2 id="on-render">On Render</h2>
-<p>Render's free web service has no Docker daemon, so <code>verify_handler</code> stays off
-and the service is a scanner for the shop example, which
-<code>deploy/render/Dockerfile</code> builds into the image. It needs no card or GitHub
-link. In the Render dashboard, create a web service and choose:</p>
+<p><code>deploy/render/Dockerfile</code> is a public server: connecting takes the URL and
+nothing else.</p>
+<div class="copy"><pre tabindex="0"><code>claude mcp add --transport http raceguard https://raceguard-mcp.onrender.com/mcp
+</code></pre></div>
+<p>Other clients take the same address in their config, as <code>serverUrl</code> in
+Antigravity and <code>url</code> in Cursor.</p>
+<p>A remote server cannot open files on your machine, so the agent sends it the
+route files and the modules they call. It returns findings and a diff for each
+fix. It never runs the code, so it cannot prove a race. For that, use the local
+server above. What you send is deleted after the call, or after 30 minutes
+without use if the agent stored it with <code>upload_workspace</code>.</p>
+<p>Because anyone can connect, <code>RACEGUARD_MCP_PUBLIC=true</code> fixes the rest: no
+verification, 1 MB, 200 KB a file and 200 files at a time, 60 calls a minute for
+each address, and one scan at a time in a separate process with an empty
+environment and time and memory limits. Tokens are ignored.</p>
+<p>To run your own, create a web service in the Render dashboard:</p>
 <div class="wide" tabindex="0"><table>
 <thead>
 <tr>
@@ -280,21 +292,10 @@ link. In the Render dashboard, create a web service and choose:</p>
 <td data-label="Field">Health Check Path</td>
 <td data-label="Value"><code>/healthz</code></td>
 </tr>
-<tr>
-<td data-label="Field">Environment</td>
-<td data-label="Value"><code>RACEGUARD_MCP_TOKENS</code> set to a long random token</td>
-</tr>
 </tbody>
 </table></div>
-<p>The server listens on the <code>PORT</code> Render assigns. Clients connect to the service
-URL with <code>/mcp</code> on the end:</p>
-<div class="copy"><pre tabindex="0"><code>claude mcp add --transport http raceguard https://SERVICE.onrender.com/mcp \
-  --header &quot;Authorization: Bearer YOUR-TOKEN&quot;
-</code></pre></div>
-<p>A public repository URL does not auto-deploy, so redeploy by hand to pick up new
-commits. Free services sleep after 15 minutes without traffic and take about a
-minute to wake, so the first call after a quiet spell may time out and need a
-retry.</p>
+<p>Free services sleep after 15 minutes without traffic. The first call after that
+can take a minute or time out, so try it again. Later ones take a few seconds.</p>
 <h2 id="tools">Tools</h2>
 <div class="wide" tabindex="0"><table>
 <thead>
@@ -501,6 +502,11 @@ conditions, never &quot;safe&quot;.</li>
 <td data-label="Env"><code>RACEGUARD_MCP_ALLOW_ANONYMOUS</code></td>
 <td data-label="Default"><code>false</code></td>
 <td data-label="Meaning">HTTP without tokens, loopback only</td>
+</tr>
+<tr>
+<td data-label="Env"><code>RACEGUARD_MCP_PUBLIC</code></td>
+<td data-label="Default"><code>false</code></td>
+<td data-label="Meaning">HTTP for anyone, on any host: scans code they send, never runs it</td>
 </tr>
 <tr>
 <td data-label="Env"><code>RACEGUARD_MCP_ALLOWED_HOSTS</code></td>

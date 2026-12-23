@@ -7,6 +7,7 @@ on which end of the wire this process is:
   tool there with the workspace id, and hand back its answer.
 * http: accept ``workspace_id``, ``files`` or ``archive_base64``, and run the tool
   with the sandbox pointed at that snapshot instead of the project root.
+* public http: the same, but code is required, and the call runs in its own process.
 * otherwise: register the tool unchanged.
 """
 
@@ -30,12 +31,27 @@ from ..cloud.workspace_manager import WorkspaceInfo, WorkspaceManager
 from ..errors import RaceGuardError, WorkspaceError
 from ..sync.client import CloudClient, SyncReport
 from ..sync.packager import InlineFile, Limits, from_inline, unpack
+from . import isolate
 from .budget import current_client
 from .runtime import Runtime
 from .sandbox import Sandbox, SandboxViolation, current_sandbox
 
 # Stands in for the snapshot's directory in results; the client puts its own back.
 ROOT_LABEL = "<workspace>"
+
+PUBLIC_TOOLS = {"analyze_handler", "check_hygiene", "get_finding", "suggest_fix"}
+PUBLIC_NOTE = """
+
+        This server cannot see your files. Pass the route files and the modules
+        they call in `files`, or a workspace_id from upload_workspace.
+        """
+PUBLIC_UPLOAD = """CHEAP: stores a copy of some files here and returns its workspace_id.
+
+Send the route files and the modules they call, with paths relative to the
+project root, then pass the id to the other tools instead of the files. The copy
+is deleted after a period without use; `expires_at` says when. Leave out .env
+files, keys and anything else secret.
+"""
 
 WorkspaceId = Annotated[
     str | None, Field(description="An uploaded workspace, from upload_workspace or the CLI.")
@@ -61,15 +77,17 @@ class ToolError(BaseModel):
 
 def cloud_tools(mcp: Any, runtime: Runtime) -> Callable[[ToolAnnotations], Callable]:
     if runtime.workspaces is not None:
-        _register_upload_tools(mcp, runtime.workspaces)
+        _register_upload_tools(mcp, runtime.workspaces, public=runtime.settings.public)
 
     def tool(annotations: ToolAnnotations) -> Callable:
         def register(fn: Callable) -> Callable:
             wrapped = fn
+            if runtime.settings.public and fn.__name__ not in PUBLIC_TOOLS:
+                return fn
             if runtime.cloud is not None:
                 wrapped = _forwarded(fn, runtime.project, runtime.cloud)
             elif runtime.workspaces is not None:
-                wrapped = _in_workspace(fn, runtime.workspaces)
+                wrapped = _in_workspace(fn, runtime.workspaces, public=runtime.settings.public)
             mcp.tool(annotations=annotations)(wrapped)
             return fn
 
@@ -115,7 +133,7 @@ def _decode(files: list[InlineFile] | None, archive: str | None, limits: Limits)
     return unpack(io.BytesIO(data), limits)
 
 
-def _in_workspace(fn: Callable, workspaces: WorkspaceManager) -> Callable:
+def _in_workspace(fn: Callable, workspaces: WorkspaceManager, *, public: bool) -> Callable:
     signature = inspect.signature(fn, eval_str=True)
 
     @functools.wraps(fn)
@@ -125,11 +143,18 @@ def _in_workspace(fn: Callable, workspaces: WorkspaceManager) -> Callable:
         archive_base64: str | None = None,
         **kwargs: Any,
     ) -> Any:
-        if workspace_id is None and files is None and archive_base64 is None:
+        nothing_sent = workspace_id is None and files is None and archive_base64 is None
+        if nothing_sent and not public:
             return fn(**kwargs)
         owner = current_client.get()
         one_shot = None
         try:
+            if nothing_sent:
+                raise WorkspaceError(
+                    "no code was sent, and this server cannot see your files",
+                    code="no_code",
+                    hint="pass the route files and the modules they call in `files`",
+                )
             if workspace_id is None:
                 contents = _decode(files, archive_base64, workspaces.limits)
                 workspace_id = one_shot = workspaces.create(owner, contents).workspace_id
@@ -140,6 +165,9 @@ def _in_workspace(fn: Callable, workspaces: WorkspaceManager) -> Callable:
                     hint="use update_workspace_files to change an uploaded workspace",
                 )
             with workspaces.open(workspace_id, owner) as src:
+                if public:
+                    answer = isolate.run(src, fn.__name__, kwargs)
+                    return _structured(_relabelled(answer, str(src)))
                 sandbox = Sandbox(src, uploaded=True)
                 token = current_sandbox.set(sandbox)
                 try:
@@ -153,6 +181,8 @@ def _in_workspace(fn: Callable, workspaces: WorkspaceManager) -> Callable:
                 with suppress(WorkspaceError):
                     workspaces.delete(one_shot, owner)
 
+    if public:
+        call.__doc__ = (fn.__doc__ or "").rstrip() + PUBLIC_NOTE
     source = {"workspace_id": WorkspaceId, "files": Files, "archive_base64": Archive}
     call.__signature__ = signature.replace(  # type: ignore[attr-defined]
         parameters=[
@@ -168,6 +198,13 @@ def _in_workspace(fn: Callable, workspaces: WorkspaceManager) -> Callable:
     return call
 
 
+def _structured(answer: dict[str, Any]) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text=json.dumps(answer, indent=2))],
+        structured_content=answer,
+    )
+
+
 def _relabelled(result: Any, root: str) -> Any:
     if isinstance(result, BaseModel):
         text = result.model_dump_json().replace(root, ROOT_LABEL)
@@ -175,12 +212,12 @@ def _relabelled(result: Any, root: str) -> Any:
     return json.loads(json.dumps(result, ensure_ascii=False).replace(root, ROOT_LABEL))
 
 
-def _register_upload_tools(mcp: Any, workspaces: WorkspaceManager) -> None:
+def _register_upload_tools(mcp: Any, workspaces: WorkspaceManager, *, public: bool) -> None:
     writes = ToolAnnotations(
         read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False
     )
 
-    @mcp.tool(annotations=writes)
+    @mcp.tool(annotations=writes, description=PUBLIC_UPLOAD if public else None)
     def upload_workspace(
         files: Files = None, archive_base64: Archive = None
     ) -> WorkspaceInfo | ToolError:
@@ -256,10 +293,7 @@ def _forwarded(fn: Callable, project: Sandbox, cloud: CloudClient) -> Callable:
         result["sync"] = _summary(report)
         if result.get("timings"):
             result["timings"] |= report.timings.model_dump(exclude_none=True)
-        return CallToolResult(
-            content=[TextContent(type="text", text=json.dumps(answer, indent=2))],
-            structured_content=answer,
-        )
+        return _structured(answer)
 
     call.__signature__ = signature  # type: ignore[attr-defined]
     return call

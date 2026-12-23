@@ -36,6 +36,7 @@ log = logging.getLogger("raceguard.cloud")
 
 PREFIX = "ws_"
 MAX_PER_CLIENT = 10
+PUBLIC_WORKSPACES = 200  # shared by everyone on a public server, where there are no clients
 
 
 class WorkspaceInfo(BaseModel):
@@ -62,8 +63,11 @@ class _Workspace:
 # ponytail: one process, one registry, one lock held across file writes. Move the
 # registry to a database and lock per workspace before running several replicas.
 class WorkspaceManager:
-    def __init__(self, base: Path, *, ttl_s: int, limits: Limits) -> None:
+    def __init__(
+        self, base: Path, *, ttl_s: int, limits: Limits, max_per_client: int = MAX_PER_CLIENT
+    ) -> None:
         self.base, self.ttl_s, self.limits = base, ttl_s, limits
+        self.max_per_client = max_per_client
         self._workspaces: dict[str, _Workspace] = {}
         self._lock = threading.RLock()
 
@@ -89,7 +93,7 @@ class WorkspaceManager:
             self._workspaces[workspace.id] = workspace
             mine = [w for w in self._workspaces.values() if w.owner == owner]
             idle = sorted((w for w in mine if not w.pins), key=lambda w: w.used_at)
-            for stale in idle[: max(0, len(mine) - MAX_PER_CLIENT)]:
+            for stale in idle[: max(0, len(mine) - self.max_per_client)]:
                 self._remove(stale)
             return self._info(workspace, skipped)
 

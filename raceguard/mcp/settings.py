@@ -17,6 +17,8 @@ from ..sync.packager import MB, Limits
 
 Transport = Literal["stdio", "http"]
 
+# A public server takes a few handlers at a time, on whatever small machine it has.
+PUBLIC_LIMITS = Limits(max_total_bytes=MB, max_file_bytes=MB // 5, max_files=200)
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -49,6 +51,7 @@ class MCPSettings:
     allow_any_path: bool = False
     tokens: list[str] = field(default_factory=list)  # raw "token[:scope,scope]" entries
     allow_anonymous: bool = False
+    public: bool = False  # http: anyone may connect, to scan code they send
     allowed_hosts: list[str] = field(default_factory=list)
     session_cap: int = 20
     session_window_s: int = 86400
@@ -99,6 +102,7 @@ class MCPSettings:
             allow_any_path=_bool(env.get("RACEGUARD_MCP_ALLOW_ANY_PATH"), False),
             tokens=tokens,
             allow_anonymous=_bool(env.get("RACEGUARD_MCP_ALLOW_ANONYMOUS"), False),
+            public=_bool(env.get("RACEGUARD_MCP_PUBLIC"), False),
             allowed_hosts=[h.strip() for h in hosts.split(",") if h.strip()],
             session_cap=_int(env.get("RACEGUARD_MCP_SESSION_CAP"), 20),
             session_window_s=_int(env.get("RACEGUARD_MCP_SESSION_WINDOW"), 86400),
@@ -120,6 +124,12 @@ class MCPSettings:
                 max_files=max(1, _int(env.get("MAX_FILES"), 2000)),
             ),
         )
+
+    def __post_init__(self) -> None:
+        if self.public:
+            # Nobody has a key, so nothing may depend on one, and no code is run.
+            self.tokens, self.allow_anonymous, self.verify_enabled = [], True, False
+            self.limits = PUBLIC_LIMITS
 
     @property
     def resolved_log_format(self) -> str:
@@ -147,7 +157,7 @@ class MCPSettings:
                         "terminates auth"
                     ),
                 )
-            if self.allow_anonymous and not self.is_loopback:
+            if self.allow_anonymous and not self.is_loopback and not self.public:
                 raise ConfigError(
                     f"anonymous HTTP on a non-loopback host ({self.host}) is refused",
                     hint="bind to 127.0.0.1 behind a reverse proxy, or configure tokens",

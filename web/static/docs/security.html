@@ -67,7 +67,7 @@
   <h2>Project</h2>
   <ul>
     <li><a href="/docs/security.html" aria-current="page">Sandbox and limits</a>
-      <ul><li><a href="#container-mode-the-default">Container mode, the default</a></li><li><a href="#inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</a></li><li><a href="#the-governor-is-not-optional">The governor is not optional</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#uploaded-workspaces">Uploaded workspaces</a></li><li><a href="#supply-chain">Supply chain</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul>
+      <ul><li><a href="#container-mode-the-default">Container mode, the default</a></li><li><a href="#inprocess-mode-is-strictly-less-safe">inprocess mode is strictly less safe</a></li><li><a href="#the-governor-is-not-optional">The governor is not optional</a></li><li><a href="#secrets">Secrets</a></li><li><a href="#uploaded-workspaces">Uploaded workspaces</a></li><li><a href="#the-public-server">The public server</a></li><li><a href="#supply-chain">Supply chain</a></li><li><a href="#reporting-a-vulnerability">Reporting a vulnerability</a></li></ul>
     </li>
     <li><a href="/docs/security-policy.html">Security policy</a>
     </li>
@@ -149,6 +149,12 @@ whatever that user can, other workspaces included. Run one deployment for each
 group of people who already trust each other, in a container with no cloud
 credentials and no Docker socket, as <code>docker-compose.yml</code> does. Set
 <code>RACEGUARD_MCP_VERIFY=false</code> for a server that only needs to scan.</p>
+<h2 id="the-public-server">The public server</h2>
+<p>With <code>RACEGUARD_MCP_PUBLIC=true</code> nobody needs a key, so nothing sent to the
+server is ever executed. Each scan reads the code in its own process, which has
+no environment variables to leak and is killed when it goes over its time or
+memory limit. An uploaded copy is reachable by anyone who has its id, which is
+random and expires. Do not send code there that you may not share.</p>
 <h2 id="supply-chain">Supply chain</h2>
 <p>Pin the PostgreSQL image by digest, pin every dependency with a lock file, and
 enable Dependabot. <code>raceguard doctor</code> warns when the image is pinned only by

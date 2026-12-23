@@ -80,6 +80,14 @@ group of people who already trust each other, in a container with no cloud
 credentials and no Docker socket, as `docker-compose.yml` does. Set
 `RACEGUARD_MCP_VERIFY=false` for a server that only needs to scan.
 
+## The public server
+
+With `RACEGUARD_MCP_PUBLIC=true` nobody needs a key, so nothing sent to the
+server is ever executed. Each scan reads the code in its own process, which has
+no environment variables to leak and is killed when it goes over its time or
+memory limit. An uploaded copy is reachable by anyone who has its id, which is
+random and expires. Do not send code there that you may not share.
+
 ## Supply chain
 
 Pin the PostgreSQL image by digest, pin every dependency with a lock file, and
